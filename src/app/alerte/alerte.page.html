@@ -6,8 +6,11 @@
     </button>
     <div class="header-content">
       <h1>Notifications</h1>
-      <p>Restez informé de toutes les actualités</p>
+      <p>{{ unread > 0 ? unread + ' non lue(s)' : 'Tout est à jour' }}</p>
     </div>
+    @if (unread > 0) {
+      <button class="filter-btn" (click)="markAllRead()">Tout lu</button>
+    }
   </div>
 
   <!-- Filter Section -->
@@ -15,6 +18,9 @@
     <div class="filter-buttons">
       <button class="filter-btn" [class.active]="selectedFilter === 'all'" (click)="selectedFilter = 'all'">
         Toutes
+      </button>
+      <button class="filter-btn" [class.active]="selectedFilter === 'unread'" (click)="selectedFilter = 'unread'">
+        Non lues
       </button>
       <button class="filter-btn" [class.active]="selectedFilter === 'examen'" (click)="selectedFilter = 'examen'">
         Examens
@@ -35,32 +41,34 @@
   <div class="notifications-section">
     @if (filteredNotifications.length > 0) {
       @for (notification of filteredNotifications; track notification.id) {
-        <div class="notification-card" [class.unread]="!notification.isRead" [class]="'type-' + notification.type">
+        <div class="notification-card" [class]="'type-' + notification.type" [class.unread]="!notification.read" (click)="markRead(notification)">
           <div class="notification-icon" [class]="'icon-' + notification.type">
             <ion-icon [name]="getNotificationIcon(notification.type)"></ion-icon>
           </div>
           <div class="notification-content">
             <div class="notification-header">
               <h4>{{ notification.title }}</h4>
-              @if (!notification.isRead) {
-                <span class="unread-badge"></span>
-              }
             </div>
             <p class="notification-message">{{ notification.message }}</p>
             <div class="notification-footer">
               <span class="notification-time">{{ notification.time }}</span>
-              @if (notification.type === 'examen') {
-                <span class="notification-date">{{ notification.date }}</span>
+              @if (!notification.read) {
+                <span class="notification-time">Non lue</span>
               }
             </div>
           </div>
-          @if (!notification.isRead) {
-            <button class="mark-read-btn" (click)="markAsRead(notification.id)">
-              <ion-icon name="checkmark-circle-outline"></ion-icon>
-            </button>
-          }
         </div>
       }
+      @if (hasMore) {
+        <button class="filter-btn" (click)="loadMore()">Charger plus</button>
+      }
+    } @else if (isLoading) {
+      <div class="empty-state"><p>Chargement des notifications…</p></div>
+    } @else if (loadError) {
+      <div class="empty-state">
+        <p>Impossible de charger les notifications.</p>
+        <button (click)="loadNotifications()">Réessayer</button>
+      </div>
     } @else {
       <div class="empty-state">
         <ion-icon name="notifications-outline"></ion-icon>

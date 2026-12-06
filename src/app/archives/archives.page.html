@@ -1,0 +1,133 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profil"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Mes anciennes années</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="archives-content ion-padding">
+  <header class="page-head">
+    <p>Retrouvez vos inscriptions archivées. Chaque année conserve ses notes et son propre solde.</p>
+    <button class="btn" type="button" (click)="load()" [disabled]="loading">Actualiser les années</button>
+  </header>
+
+  @if (loading) {
+    <p class="status" role="status">Chargement…</p>
+  }
+  @if (error) {
+    <p class="error" role="alert">{{ error }}</p>
+  }
+
+  @if (!loading && !error) {
+    <div class="card">
+      @if (inscriptions.length) {
+        <label class="field">
+          <span>Année et classe</span>
+          <select [(ngModel)]="selected" (ngModelChange)="choose()">
+            <option value="">Choisir une inscription</option>
+            @for (i of inscriptions; track i.enrollmentId) {
+              <option [value]="i.enrollmentId">{{ i.annee }} — {{ i.classe }} — {{ i.universite }}</option>
+            }
+          </select>
+        </label>
+      } @else {
+        <p class="empty">Aucune inscription archivée pour le moment.</p>
+      }
+    </div>
+  }
+
+  @if (detailLoading) {
+    <p class="status" role="status">Chargement de l’année…</p>
+  }
+  @if (detailError) {
+    <div class="card">
+      <p class="error" role="alert">{{ detailError }}</p>
+      <button class="btn" type="button" (click)="choose()">Réessayer</button>
+    </div>
+  }
+
+  @if (detail; as d) {
+    <div class="card hero">
+      <h2>{{ d.inscription.annee }} · {{ d.inscription.classe }}</h2>
+      <p>{{ d.inscription.universite }}</p>
+      <button class="btn" type="button" (click)="choose()">Actualiser cette année</button>
+    </div>
+
+    <section class="card">
+      <h3>Scolarité</h3>
+      <p class="lead">Situation de cette année. Le reliquat encore dû est reporté sur votre inscription en cours.</p>
+      @if (d.solde.nonClasse > 0) {
+        <p class="note">Solde provisoire : {{ d.solde.nonClasse | number }} de paiements à classer par l’université.</p>
+      }
+      @if (d.solde.configured) {
+        <div class="rows">
+          <div class="row"><span>Tarif</span><strong>{{ d.solde.total | number }}</strong></div>
+          <div class="row"><span>Réductions</span><strong>{{ d.solde.reduction | number }}</strong></div>
+          <div class="row"><span>Tarif net</span><strong>{{ d.solde.totalNet | number }}</strong></div>
+          <div class="row highlight"><span>Reliquat</span><strong>{{ d.solde.reliquat | number }}</strong></div>
+          <div class="row"><span>Avance</span><strong>{{ d.solde.avance | number }}</strong></div>
+        </div>
+      } @else {
+        <p class="note">Tarif non configuré pour cette année : reliquat non calculable.</p>
+      }
+      <p class="note muted">Scolarité encaissée nette : {{ d.solde.encaisse | number }} · Autres frais nets : {{ d.solde.autresFrais | number }}</p>
+      @for (e of d.solde.echeances; track $index) {
+        <article class="item" [class.warn]="e.enRetard">
+          <h4>{{ e.libelle }}</h4>
+          <p>{{ e.dateLimite | date:'dd/MM/yyyy' }} · Net {{ e.montantNet | number }} · Restant {{ e.restant | number }}</p>
+          @if (e.enRetard) {
+            <em>En retard</em>
+          }
+        </article>
+      }
+    </section>
+
+    <section class="card">
+      <h3>Paiements</h3>
+      @for (p of d.paiements; track p.id) {
+        <article class="item">
+          <h4>{{ p.libelle }}</h4>
+          <p>{{ category(p.categorie) }} · {{ p.statut }} · {{ p.date ? (p.date | date:'dd/MM/yyyy') : 'Sans date d’encaissement' }}</p>
+          <p>Montant : {{ p.montant | number }} · Remboursé actif : {{ p.rembourse | number }} · Après remboursement : {{ p.net | number }}</p>
+          <p class="muted">{{ p.reference || 'Sans référence' }}</p>
+          @for (r of p.restitutions || []; track r.id) {
+            <p>Restitution du {{ (r.effectueLe || r.saisiLe) | date:'dd/MM/yyyy' }} : {{ r.montant | number }} · encore actif {{ r.actif | number }} · {{ r.mode }}</p>
+            <p class="muted">{{ r.motif }}{{ r.contrepasse ? ' · contrepassée en partie ou en totalité' : '' }}</p>
+          }
+          @if (p.statut !== 'Payé') {
+            <em>Exclu des encaissements.</em>
+          }
+        </article>
+      } @empty {
+        <p class="empty">Aucun paiement enregistré.</p>
+      }
+    </section>
+
+    <section class="card">
+      <h3>Notes</h3>
+      @for (n of d.notes; track n.id) {
+        <article class="item">
+          <h4>{{ n.matiere || 'Matière non renseignée' }}</h4>
+          <p>{{ n.type }} · {{ n.note ?? 'Non renseignée' }} / 20 · {{ n.date | date:'dd/MM/yyyy' }}</p>
+        </article>
+      } @empty {
+        <p class="empty">Aucune note conservée.</p>
+      }
+    </section>
+
+    <section class="card">
+      <h3>Relevés</h3>
+      @for (r of d.releves; track r.id) {
+        <article class="item">
+          <h4>{{ r.libelle || 'Sans libellé' }} · {{ r.type === 'UE' ? 'UE' : 'Matière' }}</h4>
+          <p>Devoir : {{ r.devoir ?? '—' }} · Examen : {{ r.examen ?? '—' }} · Moyenne : {{ r.moyenne ?? '—' }}</p>
+          <em [class.ok]="r.valide" [class.warn]="r.moyenne !== null && !r.valide">{{ r.moyenne === null ? 'Incomplet' : r.valide ? 'Validé' : 'Non validé' }}</em>
+        </article>
+      } @empty {
+        <p class="empty">Aucun relevé conservé.</p>
+      }
+    </section>
+  }
+</ion-content>

@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
@@ -21,9 +22,13 @@ import {
   helpCircleOutline,
   logOutOutline,
   createOutline,
-  chevronForward
+  chevronForward,
+  timeOutline
 } from 'ionicons/icons';
-import { StudentService, StudentProfileDTO } from '../services/student.service';
+import { StudentService, TuitionBalance } from '../services/student.service';
+import { AuthService } from '../services/auth.service';
+import { FcmService } from '../services/fcm.service';
+import { MotDePasseComponent } from './mot-de-passe/mot-de-passe.component';
 
 interface Student {
   firstName: string;
@@ -43,9 +48,9 @@ interface Student {
   templateUrl: './profil.page.html',
   styleUrls: ['./profil.page.scss'],
   standalone: true,
-  imports: [IonContent, IonIcon, CommonModule, FormsModule]
+  imports: [IonContent, IonIcon, CommonModule, FormsModule, RouterLink, MotDePasseComponent]
 })
-export class ProfilPage implements OnInit {
+export class ProfilPage {
   student: Student = {
     firstName: '',
     lastName: '',
@@ -59,18 +64,33 @@ export class ProfilPage implements OnInit {
     birthDate: ''
   };
 
+  balance: TuitionBalance | null = null;
+  balanceError = '';
+  balanceLoading = false;
+  private balanceRequest = 0;
+  enrolled: boolean | null = null;
   studentLocalId: string = '';
   studentInitials: string = '';
+  photoUrl: string | null = null;
   isLoadingProfile: boolean = false;
   moyenneGenerale: number = 0;
   nombreCours: number = 0;
   nombreNotes: number = 0;
+  showPassword = false;
 
-  constructor(private studentService: StudentService) {
-    addIcons({camera,checkmarkCircle,school,book,calendar,createOutline,mail,call,location,calendarOutline,star,documentText,notificationsOutline,chevronForward,lockClosedOutline,languageOutline,helpCircleOutline,logOutOutline});
+  constructor(private studentService: StudentService, private auth: AuthService, private fcm: FcmService) {
+    addIcons({camera,checkmarkCircle,school,book,calendar,createOutline,mail,call,location,calendarOutline,star,documentText,notificationsOutline,chevronForward,lockClosedOutline,languageOutline,helpCircleOutline,logOutOutline,timeOutline});
   }
 
-  ngOnInit() {
+  async logout() {
+    await this.fcm.unregister();
+    this.auth.logout().subscribe();
+  }
+
+  ionViewWillEnter() {
+    this.showPassword = false;
+    ++this.balanceRequest; this.balanceLoading=false; this.enrolled=null; this.studentLocalId='';
+    this.balance = null; this.balanceError = '';
     this.loadStudentProfile();
   }
 
@@ -86,6 +106,7 @@ export class ProfilPage implements OnInit {
       const studentDetail = JSON.parse(studentDetailStr);
       if (studentDetail.isLoggedIn && studentDetail.localId) {
         this.studentLocalId = studentDetail.localId;
+        this.photoUrl = this.studentService.cachedPhotoUrl(this.studentLocalId) || this.photoUrl;
 
         // Remplir les informations de base depuis localStorage
         this.student.firstName = studentDetail.prenom || '';
@@ -119,11 +140,16 @@ export class ProfilPage implements OnInit {
         this.student.level = profileData.niveau || '';
         this.student.major = profileData.filiere || '';
         this.student.academicYear = profileData.anneeAcademique || '';
+        this.enrolled = profileData.inscrit;
+        this.photoUrl = this.studentService.rememberPhoto(
+          this.studentLocalId,
+          profileData.photo,
+          profileData.photoUrl
+        );
+        if(this.enrolled)this.loadBalance();else{this.balance=null;this.balanceError='En attente de réinscription : aucune année en cours.';}
 
         // Formater la date de naissance
-        if (profileData.dateOfBirth) {
-          this.student.birthDate = this.formatDate(profileData.dateOfBirth);
-        }
+        this.student.birthDate = profileData.dateOfBirth ? this.formatDate(profileData.dateOfBirth) : '';
 
         // Mettre à jour les initiales
         this.studentInitials = this.getInitials(profileData.prenom || '', profileData.nom || '');
@@ -155,6 +181,16 @@ export class ProfilPage implements OnInit {
       error: (error) => {
         console.error('Erreur lors du chargement des notes:', error);
       }
+    });
+  }
+
+  loadBalance() {
+    if (!this.studentLocalId || this.enrolled === false) return;
+    const token = ++this.balanceRequest;
+    this.balance = null; this.balanceLoading = true; this.balanceError = '';
+    this.studentService.getTuitionBalance(this.studentLocalId).subscribe({
+      next: balance => { if (token !== this.balanceRequest) return; this.balance = balance; this.balanceLoading = false; },
+      error: () => { if (token !== this.balanceRequest) return; this.balanceLoading = false; this.balanceError = 'Situation financière indisponible.'; }
     });
   }
 

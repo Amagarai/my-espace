@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import { StudentPhotoCache } from './student-photo.cache';
 
 export interface ProgrammeJourDTO {
   localId: string;
@@ -17,8 +18,9 @@ export interface ProgrammeJourDTO {
 
 export interface StudentDashboardDTO {
   nombreCoursAujourdHui: number;
-  moyenneGenerale: number;
+  moyenneGenerale: number | null;
   coursAujourdHui: ProgrammeJourDTO[];
+  alertesNonLues?: number;
 }
 
 export interface AlerteEtudiantDTO {
@@ -30,6 +32,15 @@ export interface AlerteEtudiantDTO {
   annonceContenu: string;
   annonceType: string;
   createdAt: string;
+  read?: boolean;
+}
+
+export interface AlertesPage {
+  items: AlerteEtudiantDTO[];
+  page: number;
+  size: number;
+  total: number;
+  unread: number;
 }
 
 export interface NoteEtudiantDTO {
@@ -91,6 +102,7 @@ export interface ProgrammeAvecDocumentsDTO {
 }
 
 export interface StudentProfileDTO {
+  inscrit: boolean;
   localId: string;
   nom: string;
   prenom: string;
@@ -103,6 +115,11 @@ export interface StudentProfileDTO {
   niveau?: string;
   filiere?: string;
   anneeAcademique?: string;
+  photo?: string | null;
+  photoUrl?: string | null;
+  diplomeFin?: boolean;
+  diplomeDisponible?: boolean;
+  diplomeBlocage?: string | null;
 }
 
 @Injectable({
@@ -111,7 +128,19 @@ export interface StudentProfileDTO {
 export class StudentService {
   private apiUrl = environment.apiUrl || 'http://localhost:8080/api';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private photoCache: StudentPhotoCache) {}
+
+  cachedPhotoUrl(studentId: string): string | null {
+    return this.photoCache.cachedUrl(studentId);
+  }
+
+  rememberPhoto(studentId: string, photoKey: string | null | undefined, signedUrl: string | null | undefined): string | null {
+    return this.photoCache.remember(studentId, photoKey, signedUrl);
+  }
+
+  forgetPhoto(studentId?: string): void {
+    this.photoCache.clear(studentId);
+  }
 
   getDashboardData(studentLocalId: string): Observable<StudentDashboardDTO> {
     const headers = new HttpHeaders({
@@ -133,6 +162,21 @@ export class StudentService {
       `${this.apiUrl}/student/${studentLocalId}/alertes`,
       { headers }
     );
+  }
+
+  getAlertesHistorique(studentLocalId: string, page = 0, size = 20): Observable<AlertesPage> {
+    return this.http.get<AlertesPage>(
+      `${this.apiUrl}/student/${studentLocalId}/alertes/historique`,
+      { params: { page: String(page), size: String(size) } }
+    );
+  }
+
+  markAlerteRead(studentLocalId: string, alerteId: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/student/${studentLocalId}/alertes/${alerteId}/lu`, {});
+  }
+
+  markAllAlertesRead(studentLocalId: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/student/${studentLocalId}/alertes/lu-toutes`, {});
   }
 
   getRecentNotes(studentLocalId: string): Observable<NoteEtudiantDTO[]> {
@@ -190,6 +234,21 @@ export class StudentService {
     );
   }
 
+  getDocumentDownloadLink(documentId: string): Observable<{url: string; expiresIn: number}> {
+    return this.http.get<{url: string; expiresIn: number}>(`${this.apiUrl}/documents/${encodeURIComponent(documentId)}/download-link`);
+  }
+
+  getDocumentContent(documentId: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.apiUrl}/documents/${encodeURIComponent(documentId)}/content`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
+  getTuitionBalance(studentLocalId: string): Observable<TuitionBalance> {
+    return this.http.get<TuitionBalance>(`${this.apiUrl}/student/${encodeURIComponent(studentLocalId)}/solde-scolarite`);
+  }
+
   getStudentProfile(studentLocalId: string): Observable<StudentProfileDTO> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json'
@@ -200,13 +259,8 @@ export class StudentService {
       { headers }
     ).pipe(
       map((student: any) => {
-        // Mapper les données de l'entité Student vers StudentProfileDTO
-        // Structure: Student -> anneeEnCours (StudentAnnee) -> classe (AnneeClasse) -> classe (Classe) -> filiere (Filiere)
-        const anneeClasse = student.anneeEnCours?.classe;
-        const classe = anneeClasse?.classe;
-        const filiere = classe?.filiere;
-
         const profile: StudentProfileDTO = {
+          inscrit: student.inscrit === true,
           localId: student.localId || '',
           nom: student.nom || '',
           prenom: student.prenom || '',
@@ -216,9 +270,11 @@ export class StudentService {
           sexe: student.sexe || '',
           idNum: student.idNum || '',
           dateOfBirth: student.dateOfBirth || '',
-          niveau: classe?.name || '', // Le nom de la classe peut servir de niveau
-          filiere: filiere?.name || '',
-          anneeAcademique: student.anneeEnCours?.anneeScolaire || ''
+          niveau: student.niveau || '',
+          filiere: student.filiere || '',
+          anneeAcademique: student.anneeAcademique || '',
+          photo: student.photo || null,
+          photoUrl: student.photoUrl || null
         };
         return profile;
       })
@@ -226,3 +282,9 @@ export class StudentService {
   }
 }
 
+export interface TuitionBalance {
+  reduction: number | null; totalNet: number | null;
+  configured: boolean; nonClasse: number; autresFrais: number; total: number | null; encaisse: number;
+  reliquat: number | null; avance: number | null; retard: number | null; report?: number | null; reportCouvert?: number | null;
+  echeances: {libelle: string; dateLimite: string; montant: number; reduction: number; montantNet: number; restant: number; enRetard: boolean}[];
+}

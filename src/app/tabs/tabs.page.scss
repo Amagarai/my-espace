@@ -1,3 +1,38 @@
+:host,
+.tabs-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.subscription-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff4e5;
+  border: 1px solid #f6c88a;
+  color: #7a3b00;
+  z-index: 20;
+
+  ion-icon {
+    font-size: 20px;
+    margin-top: 2px;
+    flex: 0 0 auto;
+  }
+
+  strong, p { display: block; }
+  p { margin: 4px 0 0; font-size: 13px; }
+}
+
+ion-tabs {
+  flex: 1;
+  min-height: 0;
+}
+
 ion-tab-bar {
   --background: white;
   --border: none;

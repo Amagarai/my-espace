@@ -1,0 +1,40 @@
+<div class="sheet" role="dialog" aria-labelledby="password-title">
+  <header class="sheet-head">
+    <div>
+      <h2 id="password-title">Changer le mot de passe</h2>
+      <p>Le nouveau mot de passe remplace l’ancien. Une reconnexion sera demandée.</p>
+    </div>
+    <button class="icon-btn" type="button" (click)="back.emit()" [disabled]="busy" aria-label="Fermer">
+      <ion-icon name="close-outline"></ion-icon>
+    </button>
+  </header>
+
+  <form class="card" (ngSubmit)="save()">
+    <label class="field">
+      <span>Mot de passe actuel</span>
+      <input type="password" [(ngModel)]="form.currentPassword" name="currentPassword" autocomplete="current-password" placeholder="Mot de passe actuel" [disabled]="busy">
+    </label>
+    <label class="field">
+      <span>Nouveau mot de passe</span>
+      <input type="password" [(ngModel)]="form.newPassword" name="newPassword" autocomplete="new-password" minlength="8" placeholder="Au moins 8 caractères" [disabled]="busy">
+    </label>
+    <label class="field">
+      <span>Confirmer le nouveau mot de passe</span>
+      <input type="password" [(ngModel)]="form.confirmPassword" name="confirmPassword" autocomplete="new-password" placeholder="Répétez le nouveau mot de passe" [disabled]="busy">
+    </label>
+    @if (error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+    <div class="actions">
+      <button class="btn ghost" type="button" (click)="back.emit()" [disabled]="busy">Annuler</button>
+      <button class="btn primary" type="submit" [disabled]="!valid() || busy">
+        @if (busy) {
+          Changement…
+        } @else {
+          <ion-icon name="checkmark-outline"></ion-icon>
+          Enregistrer
+        }
+      </button>
+    </div>
+  </form>
+</div>

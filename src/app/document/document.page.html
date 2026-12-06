@@ -69,9 +69,9 @@
               <ion-icon name="folder-open-outline"></ion-icon>
               <span>Ouvrir</span>
             </button>
-            <button class="action-btn secondary">
+            <button class="action-btn secondary" type="button" (click)="downloadCourse(course)" [disabled]="downloading">
               <ion-icon name="download-outline"></ion-icon>
-              <span>Télécharger</span>
+              <span>{{ downloading ? 'Téléchargement…' : 'Télécharger' }}</span>
             </button>
           </div>
         </div>
@@ -113,7 +113,7 @@
                   <h4>{{ doc.name }}</h4>
                   <p>{{ doc.addedDate }}</p>
                 </div>
-                <button class="download-doc-btn" (click)="downloadDocument(doc.id)">
+                <button class="download-doc-btn" type="button" (click)="downloadDocument(doc.id)" [disabled]="downloading">
                   <ion-icon name="download-outline"></ion-icon>
                 </button>
               </div>

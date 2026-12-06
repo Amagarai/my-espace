@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.ac.myespace',
-  appName: 'My E.Space',
+  appName: 'Cyber School',
   webDir: 'www',
   plugins: {
     PushNotifications: {

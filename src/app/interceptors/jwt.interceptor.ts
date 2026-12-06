@@ -1,31 +1,37 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { Router } from '@angular/router';
+import { ToastController } from '@ionic/angular/standalone';
+
+export const AUTH_REFRESH_RETRY = new HttpContextToken(() => false);
+
+const AUTH_PUBLIC = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/register',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/parent/login',
+  '/auth/test',
+  '/api/parents/save'
+];
+
+function isAuthPublic(url: string): boolean {
+  return AUTH_PUBLIC.some(path => url.includes(path));
+}
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
+  const toastController = inject(ToastController);
 
-  // Liste des URLs publiques qui ne nécessitent pas de token
-  const publicUrls = [
-    '/auth/login',
-    '/auth/register',
-    '/auth/logout',
-    '/auth/parent/login',
-    '/auth/test',
-    '/api/parents/save'
-  ];
-
-  // Vérifier si l'URL est publique
-  const isPublicUrl = publicUrls.some(url => req.url.includes(url));
-
-  if (isPublicUrl) {
+  if (isAuthPublic(req.url)) {
     return next(req);
   }
 
-  // Ajouter le token JWT aux requêtes protégées
   const token = authService.getToken();
   if (token) {
     req = req.clone({
@@ -35,22 +41,38 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
     });
   }
 
-  // Gérer les erreurs d'authentification
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401) {
-        console.warn('Token invalide ou expiré. Déconnexion...');
-        // Nettoyer les données d'authentification sans appeler l'API logout (le token est déjà invalide)
-        authService.clearAuthData();
-        router.navigate(['/login']);
-      } else if (error.status === 403) {
-        console.error('Accès refusé - Droits insuffisants');
-        // Pour 403, on peut aussi déconnecter selon votre logique métier
-        // authService.clearAuthData();
-        // router.navigate(['/login']);
+      if (error.status !== 401 || req.context.get(AUTH_REFRESH_RETRY)) {
+        if (error.status === 401) {
+          authService.clearAuthData();
+          router.navigate(['/login']);
+        } else if (error.status === 403) {
+          if (error.error?.code === 'ABONNEMENT_BLOQUE') {
+            void toastController.create({
+              message: error.error.message || 'Votre abonnement est terminé. Consultation seule.',
+              duration: 4000,
+              color: 'warning',
+              position: 'top'
+            }).then(toast => toast.present());
+          } else {
+            console.error('Accès refusé - Droits insuffisants');
+          }
+        }
+        return throwError(() => error);
       }
-      return throwError(() => error);
+
+      return authService.refreshSession().pipe(
+        switchMap(freshToken => next(req.clone({
+          setHeaders: { Authorization: `Bearer ${freshToken}` },
+          context: req.context.set(AUTH_REFRESH_RETRY, true)
+        }))),
+        catchError(refreshError => {
+          authService.clearAuthData();
+          router.navigate(['/login']);
+          return throwError(() => refreshError);
+        })
+      );
     })
   );
 };
-

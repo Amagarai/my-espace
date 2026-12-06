@@ -40,6 +40,7 @@ export const routes: Routes = [
       }
     ]
   },
+  {path:'archives',loadComponent:()=>import('./archives/archives.page').then(m=>m.ArchivesPage),canActivate:[authGuard]},
   {
     path: 'alerte',
     loadComponent: () => import('./alerte/alerte.page').then( m => m.AlertePage),

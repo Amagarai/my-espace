@@ -1,20 +1,15 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { FCM } from '@capacitor-community/fcm';
+import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 
 export interface FcmTokenRequest {
   token: string;
-  studentLocalId: string;
-}
-
-export interface FcmTokenResponse {
-  localId: string;
-  token: string;
-  etat: string;
+  studentLocalId?: string;
 }
 
 @Injectable({
@@ -22,231 +17,130 @@ export interface FcmTokenResponse {
 })
 export class FcmService {
   private apiUrl = environment.apiUrl || 'http://localhost:8080/api';
+  private currentToken: string | null = null;
+  private registered = false;
+  private listening = false;
 
-  constructor(
-    private http: HttpClient,
-  ) {}
+  constructor(private http: HttpClient) {}
 
   /**
-   * Demande les permissions de notification (nécessaire pour iOS)
+   * Demande la permission puis écoute la rotation du jeton et le retour au premier plan.
    */
+  async watchLifecycle(): Promise<void> {
+    if (!Capacitor.isNativePlatform() || this.listening) return;
+    this.listening = true;
+    await PushNotifications.addListener('registration', () => {
+      void this.publishCurrentToken(false);
+    });
+    await App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void this.initializeAndRegister();
+    });
+  }
+
   async requestPermissions(): Promise<boolean> {
     try {
-      if (!Capacitor.isNativePlatform()) {
-        console.log('Les notifications ne sont disponibles que sur les plateformes natives');
-        return false;
-      }
-
-      // Vérifier les permissions actuelles
-      const permissionStatus = await PushNotifications.checkPermissions();
-
-      if (permissionStatus.receive === 'granted') {
-        console.log('✅ Permissions de notification déjà accordées');
-        return true;
-      }
-
-      // Demander les permissions
-      console.log('📱 Demande des permissions de notification...');
-      const permissionResult = await PushNotifications.requestPermissions();
-
-      if (permissionResult.receive === 'granted') {
-        console.log('✅ Permissions de notification accordées');
-        return true;
-      } else {
-        console.warn('⚠️ Permissions de notification refusées:', permissionResult);
-        return false;
-      }
+      if (!Capacitor.isNativePlatform()) return false;
+      const current = await PushNotifications.checkPermissions();
+      if (current.receive === 'granted') return true;
+      const asked = await PushNotifications.requestPermissions();
+      return asked.receive === 'granted';
     } catch (error) {
-      console.error('❌ Erreur lors de la demande de permissions:', error);
+      console.error('Erreur lors de la demande de permissions:', error);
       return false;
     }
   }
 
-  /**
-   * Attend que le token APNS soit disponible (nécessaire pour iOS)
-   */
-  private async waitForAPNSToken(timeoutMs: number = 10000): Promise<boolean> {
-    return new Promise((resolve) => {
-      let resolved = false;
-      let registrationListener: any = null;
-      let errorListener: any = null;
-
-      const cleanup = () => {
-        if (registrationListener) {
-          registrationListener.remove();
-        }
-        if (errorListener) {
-          errorListener.remove();
-        }
-      };
-
-      const timeout = setTimeout(() => {
-        if (!resolved) {
-          resolved = true;
-          cleanup();
-          console.warn('⏱️ Timeout en attendant le token APNS');
-          resolve(false);
-        }
-      }, timeoutMs);
-
-      // Écouter l'événement de registration
-      registrationListener = PushNotifications.addListener('registration', (token) => {
-        if (!resolved) {
-          resolved = true;
-          clearTimeout(timeout);
-          cleanup();
-          console.log('✅ Token APNS reçu:', token.value);
-          resolve(true);
-        }
-      });
-
-      // Écouter les erreurs
-      errorListener = PushNotifications.addListener('registrationError', (error) => {
-        if (!resolved) {
-          resolved = true;
-          clearTimeout(timeout);
-          cleanup();
-          console.error('❌ Erreur lors de l\'enregistrement APNS:', error);
-          resolve(false);
-        }
-      });
-    });
-  }
-
-  /**
-   * Récupère le token FCM de l'appareil
-   */
-  async getToken(): Promise<string | null> {
-    try {
-      if (!Capacitor.isNativePlatform()) {
-        console.log('FCM n\'est disponible que sur les plateformes natives');
-        return null;
-      }
-
-      // Pour iOS, s'assurer que les permissions sont accordées
-      if (Capacitor.getPlatform() === 'ios') {
-        const hasPermission = await this.requestPermissions();
-        if (!hasPermission) {
-          console.warn('⚠️ Permissions de notification non accordées, impossible de récupérer le token FCM');
-          return null;
-        }
-
-        // Enregistrer pour les notifications push (nécessaire pour obtenir le token APNS)
-        await PushNotifications.register();
-
-        // Attendre que le token APNS soit disponible
-        const apnsReady = await this.waitForAPNSToken(15000);
-        if (!apnsReady) {
-          console.warn('⚠️ Token APNS non reçu, tentative de récupération du token FCM quand même...');
-          // On peut quand même essayer, parfois le token APNS est déjà disponible
-          await new Promise(resolve => setTimeout(resolve, 2000));
-        }
-      }
-
-      // Récupérer le token FCM
-      console.log('🔑 Récupération du token FCM...');
-      const result = await FCM.getToken();
-
-      if (result && result.token) {
-        console.log('✅ Token FCM récupéré avec succès');
-        return result.token;
-      }
-
-      return null;
-    } catch (error: any) {
-      console.error('❌ Erreur lors de la récupération du token FCM:', error);
-
-      // Si l'erreur indique que le token APNS n'est pas disponible, attendre un peu et réessayer
-      if (error.message && error.message.includes('APNS')) {
-        console.log('🔄 Token APNS non disponible, attente de 3 secondes et nouvel essai...');
-        await new Promise(resolve => setTimeout(resolve, 3000));
-
-        try {
-          const retryResult = await FCM.getToken();
-          if (retryResult && retryResult.token) {
-            console.log('✅ Token FCM récupéré après retry');
-            return retryResult.token;
-          }
-        } catch (retryError) {
-          console.error('❌ Échec du retry:', retryError);
-        }
-      }
-
-      return null;
-    }
-  }
-
-  /**
-   * Enregistre le token FCM pour un étudiant
-   */
-  registerToken(studentLocalId: string, token: string): Observable<FcmTokenResponse> {
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json'
-    });
-
-    const request: FcmTokenRequest = {
-      token: token,
-      studentLocalId: studentLocalId
-    };
-
-    return this.http.post<FcmTokenResponse>(
-      `${this.apiUrl}/fcm-token/register`,
-      request,
-      { headers }
-    );
-  }
-
-  /**
-   * Initialise FCM et enregistre le token pour l'étudiant connecté
-   */
   async initializeAndRegister(): Promise<void> {
     try {
-      // Vérifier si on est sur une plateforme native
-      if (!Capacitor.isNativePlatform()) {
-        console.log('FCM n\'est disponible que sur les plateformes natives');
-        return;
-      }
-
-      // Récupérer l'ID de l'étudiant depuis le localStorage
-      const studentDetail = localStorage.getItem('studentDetail');
-      if (!studentDetail) {
-        console.log('Aucun étudiant connecté');
-        return;
-      }
-
-      const student = JSON.parse(studentDetail);
-      const studentLocalId = student.localId;
-
-      if (!studentLocalId) {
-        console.log('ID étudiant non trouvé');
-        return;
-      }
-
-      // Récupérer le token FCM
-      const token = await this.getToken();
-      if (!token) {
-        console.log('Impossible de récupérer le token FCM');
-        return;
-      }
-
-      // Enregistrer le token
-      this.registerToken(studentLocalId, token).subscribe({
-        next: (response) => {
-          console.log('Token FCM enregistré avec succès:', response);
-        },
-        error: (error) => {
-          console.error('Erreur lors de l\'enregistrement du token FCM:', error);
-        }
-      });
-
-      // Écouter les notifications reçues
-      // FCM.addListener('notificationReceived', (notification) => {
-      //   console.log('Notification reçue:', notification);
-      // });
-
+      if (!Capacitor.isNativePlatform() || !this.studentLocalId()) return;
+      if (!await this.ensureReady()) return;
+      await this.publishCurrentToken(true);
     } catch (error) {
       console.error('Erreur lors de l\'initialisation de FCM:', error);
     }
   }
-}
 
+  /**
+   * Désactive le jeton de cet appareil avant la fin de session.
+   * L'appel est ignoré hors téléphone ; un échec ne bloque pas la déconnexion.
+   */
+  async unregister(): Promise<void> {
+    const token = this.currentToken;
+    this.currentToken = null;
+    if (!token || !this.studentLocalId()) return;
+    try {
+      await firstValueFrom(this.http.post(`${this.apiUrl}/fcm-token/unregister`, { token }, { headers: this.jsonHeaders() }));
+    } catch (error) {
+      console.error('Erreur lors de la désinscription FCM:', error);
+    }
+  }
+
+  private async ensureReady(): Promise<boolean> {
+    if (!await this.requestPermissions()) return false;
+    if (this.registered) return true;
+    await PushNotifications.register();
+    if (Capacitor.getPlatform() === 'ios') await this.waitForAPNSToken(15000);
+    this.registered = true;
+    return true;
+  }
+
+  private async publishCurrentToken(force: boolean): Promise<void> {
+    const studentLocalId = this.studentLocalId();
+    if (!studentLocalId) return;
+    let token: string | null = null;
+    try {
+      token = (await FCM.getToken())?.token ?? null;
+    } catch (error) {
+      console.error('Erreur lors de la récupération du token FCM:', error);
+      return;
+    }
+    if (!token || (!force && token === this.currentToken)) return;
+    this.currentToken = token;
+    try {
+      await firstValueFrom(this.http.post(`${this.apiUrl}/fcm-token/register`, { token, studentLocalId }, { headers: this.jsonHeaders() }));
+    } catch (error) {
+      this.currentToken = null;
+      console.error('Erreur lors de l\'enregistrement du token FCM:', error);
+    }
+  }
+
+  private studentLocalId(): string | null {
+    const raw = localStorage.getItem('studentDetail');
+    if (!raw) return null;
+    try {
+      const id = JSON.parse(raw).localId;
+      return typeof id === 'string' && id ? id : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private jsonHeaders(): HttpHeaders {
+    return new HttpHeaders({ 'Content-Type': 'application/json' });
+  }
+
+  private async waitForAPNSToken(timeoutMs: number = 10000): Promise<boolean> {
+    return new Promise((resolve) => {
+      let settled = false;
+      let registration: { remove: () => Promise<void> } | undefined;
+      let error: { remove: () => Promise<void> } | undefined;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        void registration?.remove();
+        void error?.remove();
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      void PushNotifications.addListener('registration', () => finish(true)).then(handle => {
+        registration = handle;
+        if (settled) void handle.remove();
+      });
+      void PushNotifications.addListener('registrationError', () => finish(false)).then(handle => {
+        error = handle;
+        if (settled) void handle.remove();
+      });
+    });
+  }
+}

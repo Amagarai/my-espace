@@ -54,6 +54,7 @@ export class PlaningPage implements OnInit {
   courses: Course[] = [];
   allCourses: Course[] = [];
   isLoadingCourses: boolean = false;
+  coursesError: boolean = false;
   studentLocalId: string = '';
 
   constructor(private studentService: StudentService) {
@@ -77,6 +78,10 @@ export class PlaningPage implements OnInit {
 
     this.initializeWeekDays();
     this.selectToday();
+  }
+
+  ionViewWillEnter() {
+    if (this.studentLocalId) this.loadCourses();
   }
 
   initializeWeekDays() {
@@ -176,6 +181,7 @@ export class PlaningPage implements OnInit {
     if (!this.studentLocalId) return;
 
     this.isLoadingCourses = true;
+    this.coursesError = false;
     this.studentService.getProgrammes(this.studentLocalId).subscribe({
       next: (data) => {
         // Convertir les programmes du backend en format Course
@@ -197,8 +203,8 @@ export class PlaningPage implements OnInit {
       error: (error) => {
         console.error('Erreur lors du chargement des cours:', error);
         this.isLoadingCourses = false;
-        // Utiliser les cours de test en cas d'erreur
-        this.allCourses = this.getTestCourses();
+        this.coursesError = true;
+        this.allCourses = [];
         this.updateCoursesForSelectedDay();
       }
     });
@@ -244,58 +250,4 @@ export class PlaningPage implements OnInit {
     return 'Professeur';
   }
 
-  getTestCourses(): Course[] {
-    return [
-      {
-        id: '1',
-        subject: 'Mathématiques',
-        day: 'Lundi',
-        startTime: '07:30',
-        endTime: '09:30',
-        room: 'Salle 3',
-        profNom: 'Traore',
-        profPrenom: 'Isac'
-      },
-      {
-        id: '2',
-        subject: 'Biologie',
-        day: 'Lundi',
-        startTime: '09:00',
-        endTime: '11:00',
-        room: 'Salle A204'
-      },
-      {
-        id: '3',
-        subject: 'Chimie',
-        day: 'Mardi',
-        startTime: '10:00',
-        endTime: '12:00',
-        room: 'Salle A205'
-      },
-      {
-        id: '4',
-        subject: 'Géographie',
-        day: 'Mercredi',
-        startTime: '09:00',
-        endTime: '10:30',
-        room: 'Salle C301'
-      },
-      {
-        id: '5',
-        subject: 'Mathématiques',
-        day: 'Jeudi',
-        startTime: '14:00',
-        endTime: '16:00',
-        room: 'Salle B101'
-      },
-      {
-        id: '6',
-        subject: 'Biologie',
-        day: 'Vendredi',
-        startTime: '10:00',
-        endTime: '11:30',
-        room: 'Salle A204'
-      }
-    ];
-  }
 }

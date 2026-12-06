@@ -35,7 +35,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   // Données du dashboard
   nombreCoursAujourdHui: number = 0;
-  moyenneGenerale: number = 0;
+  moyenneGenerale: number | null = null;
   coursAujourdHui: any[] = [];
   studentLocalId: string = '';
   studentName: string = '';
@@ -48,6 +48,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   alertes: any[] = [];
   currentAlerteIndex: number = 0;
   isLoadingAlertes: boolean = false;
+  unreadAlertes = 0;
 
   // Données des notes
   recentNotes: any[] = [];
@@ -80,7 +81,6 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
           this.studentNom = studentDetail.nom || '';
           this.studentName = this.studentPrenom || this.studentNom || 'Étudiant';
           this.studentInitials = this.getInitials(this.studentPrenom, this.studentNom);
-          this.loadDashboardData();
           this.loadAlertes();
           this.loadRecentNotes();
         }
@@ -91,6 +91,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
     // Mettre à jour la date d'aujourd'hui
     this.updateTodayDate();
+  }
+
+  ionViewWillEnter() {
+    this.updateTodayDate();
+    this.loadDashboardData();
   }
 
   loadAlertes() {
@@ -183,12 +188,14 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.studentService.getDashboardData(this.studentLocalId).subscribe({
       next: (data) => {
         this.nombreCoursAujourdHui = data.nombreCoursAujourdHui;
-        this.moyenneGenerale = data.moyenneGenerale || 0;
+        this.moyenneGenerale = data.moyenneGenerale ?? null;
         this.coursAujourdHui = data.coursAujourdHui || [];
+        this.unreadAlertes = data.alertesNonLues || 0;
         this.isLoadingDashboard = false;
       },
       error: (error) => {
         console.error('Erreur lors du chargement des données du dashboard:', error);
+        this.moyenneGenerale = null;
         this.isLoadingDashboard = false;
       }
     });

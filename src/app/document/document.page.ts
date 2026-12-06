@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
@@ -20,9 +21,11 @@ import {
   documentText,
   school
 } from 'ionicons/icons';
-import { StudentService, ProgrammeAvecDocumentsDTO, DocumentEtudiantDTO } from '../services/student.service';
+import { HttpResponse } from '@angular/common/http';
+import { StudentService, ProgrammeAvecDocumentsDTO } from '../services/student.service';
 import { FileViewer } from '@capacitor/file-viewer';
 import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 import { ToastController } from '@ionic/angular';
 
 interface Document {
@@ -63,6 +66,7 @@ export class DocumentPage implements OnInit {
   selectedCourseId: string | null = null;
   courses: Course[] = [];
   isLoadingDocuments: boolean = false;
+  downloading = false;
   studentLocalId: string = '';
 
   constructor(
@@ -257,86 +261,186 @@ export class DocumentPage implements OnInit {
     return course?.documents || [];
   }
 
-  async downloadDocument(documentId: string) {
-    const course = this.getSelectedCourse();
-    if (!course) return;
-
-    const doc = course.documents?.find(d => d.localId === documentId || d.id === documentId);
-    if (!doc || !doc.url) {
-      await this.showToast('Document non trouvé ou URL manquante', 'danger');
+  async downloadCourse(course: Course) {
+    const docs = course.documents || [];
+    if (!docs.length) {
+      await this.showToast('Aucun document pour ce cours.', 'danger');
       return;
     }
+    await this.saveDocuments(docs);
+  }
 
+  async downloadDocument(documentId: string) {
+    const doc = this.findDocument(documentId);
+    if (!doc) {
+      await this.showToast('Document non trouvé', 'danger');
+      return;
+    }
+    await this.saveDocuments([doc]);
+  }
+
+  private findDocument(documentId: string): Document | undefined {
+    for (const course of this.courses) {
+      const found = (course.documents || []).find(item => item.localId === documentId || item.id === documentId);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  private async saveDocuments(docs: Document[]) {
+    if (this.downloading) return;
+    this.downloading = true;
+    const popup = this.reservePhoneWindow();
     try {
-      // Afficher un message de chargement
-      await this.showToast('Ouverture du document...', 'primary');
-
-      // Pour le web, ouvrir directement dans un nouvel onglet
-      if (Capacitor.getPlatform() === 'web') {
-        window.open(doc.url, '_blank');
-        await this.showToast('Document ouvert avec succès', 'success');
-        return;
+      const files = [];
+      for (let index = 0; index < docs.length; index++) {
+        files.push(await this.fetchFile(docs[index], index));
       }
-
-      console.log('📄 Ouverture du document depuis l\'URL:', doc.url);
-
-      // Ouvrir directement depuis l'URL avec FileViewer
-      await FileViewer.openDocumentFromUrl({
-        url: doc.url
-      });
-
-      await this.showToast('Document ouvert avec succès', 'success');
+      await this.deliver(files, popup);
+      if (files.length > 1 && !this.phoneShare(files)) {
+        await this.showToast(`${files.length} documents téléchargés.`, 'success');
+      }
     } catch (error: any) {
-      console.error('Erreur lors de l\'ouverture du document:', error);
-      await this.showToast(
-        error.message || 'Erreur lors de l\'ouverture du document',
-        'danger'
-      );
+      popup?.close();
+      if (error?.name === 'AbortError') return;
+      await this.showToast(await this.errorMessage(error), 'danger');
+    } finally {
+      this.downloading = false;
     }
   }
 
-  private getFileExtension(fileName: string, url: string): string {
-    // Essayer d'obtenir l'extension depuis le nom du fichier
-    const nameMatch = fileName.match(/\.([a-zA-Z0-9]+)$/);
-    if (nameMatch) {
-      return `.${nameMatch[1].toLowerCase()}`;
-    }
+  private reservePhoneWindow(): Window | null {
+    if (Capacitor.isNativePlatform() || !this.isPhone() || typeof navigator.share === 'function') return null;
+    const popup = window.open('', '_blank');
+    if (popup) popup.opener = null;
+    return popup;
+  }
 
-    // Sinon, essayer depuis l'URL
-    try {
-      const urlObj = new URL(url);
-      const pathname = urlObj.pathname;
-      const urlMatch = pathname.match(/\.([a-zA-Z0-9]+)(\?|$)/);
-      if (urlMatch) {
-        return `.${urlMatch[1].toLowerCase()}`;
+  private isPhone() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  }
+
+  private async fetchFile(doc: Document, index: number): Promise<File> {
+    const response = await firstValueFrom(this.studentService.getDocumentContent(doc.localId));
+    const blob = response.body;
+    if (!blob || blob.size === 0) throw new Error('Document indisponible.');
+    const type = blob.type || this.mimeFromHeader(response) || 'application/octet-stream';
+    return new File([blob], this.fileName(doc, response, type, index), { type });
+  }
+
+  private async deliver(files: File[], popup: Window | null) {
+    if (Capacitor.isNativePlatform()) {
+      popup?.close();
+      await this.openOnDevice(files);
+      return;
+    }
+    if (this.phoneShare(files)) {
+      popup?.close();
+      try {
+        await navigator.share({ files, title: files.length === 1 ? files[0].name : 'Documents du cours' });
+        return;
+      } catch (error: any) {
+        if (error?.name === 'AbortError') throw error;
       }
-    } catch (e) {
-      // URL invalide, continuer
     }
-
-    // Extension par défaut
-    return '.pdf';
+    if (popup && files.length === 1) {
+      popup.location.replace(URL.createObjectURL(files[0]));
+      return;
+    }
+    popup?.close();
+    files.forEach((file, index) => setTimeout(() => this.saveInBrowser(file), index * 400));
   }
 
-  private getMimeType(extension: string): string {
-    const mimeTypes: { [key: string]: string } = {
-      '.pdf': 'application/pdf',
-      '.doc': 'application/msword',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      '.xls': 'application/vnd.ms-excel',
-      '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      '.ppt': 'application/vnd.ms-powerpoint',
-      '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      '.txt': 'text/plain',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.png': 'image/png',
-      '.gif': 'image/gif',
-      '.zip': 'application/zip',
-      '.rar': 'application/x-rar-compressed'
-    };
+  private phoneShare(files: File[]) {
+    return this.isPhone() && !!navigator.canShare?.({ files });
+  }
 
-    return mimeTypes[extension.toLowerCase()] || 'application/octet-stream';
+  private saveInBrowser(file: File) {
+    const url = URL.createObjectURL(file);
+    const link = window.document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    window.document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  private async openOnDevice(files: File[]) {
+    for (const file of files) {
+      const path = `${Date.now()}-${file.name}`;
+      const written = await Filesystem.writeFile({
+        path,
+        data: await this.base64(file),
+        directory: Directory.Cache,
+      });
+      await FileViewer.openDocumentFromLocalPath({ path: written.uri });
+    }
+  }
+
+  private base64(file: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const value = String(reader.result || '');
+        resolve(value.includes(',') ? value.slice(value.indexOf(',') + 1) : value);
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  private fileName(doc: Document, response: HttpResponse<Blob>, type: string, index: number) {
+    const header = response.headers.get('content-disposition') || '';
+    const encoded = header.match(/filename\*=UTF-8''([^;]+)/i);
+    const plain = header.match(/filename="?([^";]+)"?/i);
+    let name = doc.name || 'document';
+    if (encoded) {
+      try { name = decodeURIComponent(encoded[1]); } catch { /* le titre du cours reste le nom */ }
+    } else if (plain) {
+      name = plain[1];
+    }
+    name = name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() || 'document';
+    if (!/\.[a-z0-9]{2,8}$/i.test(name)) {
+      const extension = this.extensionFor(type);
+      if (extension) name += extension;
+    }
+    if (index === 0) return name;
+    const dotted = name.match(/^(.*)(\.[^.]+)$/);
+    return dotted ? `${dotted[1]}-${index + 1}${dotted[2]}` : `${name}-${index + 1}`;
+  }
+
+  private mimeFromHeader(response: HttpResponse<Blob>) {
+    return response.headers.get('content-type')?.split(';')[0]?.trim() || '';
+  }
+
+  private extensionFor(type: string) {
+    const extensions: Record<string, string> = {
+      'application/pdf': '.pdf',
+      'application/msword': '.doc',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+      'application/vnd.ms-excel': '.xls',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+      'application/vnd.ms-powerpoint': '.ppt',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+      'text/plain': '.txt',
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/gif': '.gif',
+      'application/zip': '.zip',
+    };
+    return extensions[type] || '';
+  }
+
+  private async errorMessage(error: any) {
+    const body = error?.error;
+    if (body instanceof Blob) {
+      try {
+        const parsed = JSON.parse(await body.text());
+        if (parsed.message) return parsed.message;
+      } catch { /* message générique */ }
+    }
+    return body?.message || error?.message || 'Document indisponible.';
   }
 
   private async showToast(message: string, color: 'success' | 'danger' | 'primary' = 'primary') {

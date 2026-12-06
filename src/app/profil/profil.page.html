@@ -1,22 +1,35 @@
 <ion-content [fullscreen]="true" class="profil-content ion-padding">
+  @if (showPassword) {
+    <app-mot-de-passe (back)="showPassword = false"></app-mot-de-passe>
+  } @else {
   <!-- Profile Header -->
   <div class="profile-header">
     <div class="profile-avatar">
-      <span class="profile-initials">{{ studentInitials }}</span>
-      <button class="edit-avatar-btn">
-        <ion-icon name="camera"></ion-icon>
-      </button>
+      @if (photoUrl) {
+        <img [src]="photoUrl" alt="Photo de l’étudiant" crossorigin="anonymous">
+      } @else {
+        <span class="profile-initials">{{ studentInitials }}</span>
+      }
     </div>
     <div class="profile-info">
       <h1>{{ student.firstName }} {{ student.lastName }}</h1>
       <p class="student-id">{{ student.studentId }}</p>
-      <div class="status-badge active">
-        <ion-icon name="checkmark-circle"></ion-icon>
-        <span>Actif</span>
+      <div class="status-badge" [class.active]="enrolled !== false" [class.pending]="enrolled === false">
+        <ion-icon [name]="enrolled === false ? 'time-outline' : 'checkmark-circle'"></ion-icon>
+        <span>{{ enrolled === false ? 'En attente' : 'Inscrit' }}</span>
       </div>
     </div>
   </div>
 
+  @if (enrolled === false) {
+    <div class="info-card wait-card">
+      <p>Vous êtes en attente de réinscription. L’université attribuera votre nouvelle année après validation de votre inscription.</p>
+    </div>
+  }
+  <a class="info-card archives-card" routerLink="/archives">
+    <span>Consulter mes anciennes années</span>
+    <ion-icon name="chevron-forward"></ion-icon>
+  </a>
   <!-- Academic Info Card -->
   <div class="info-card">
     <div class="card-header">
@@ -51,6 +64,58 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <div class="info-card tuition-card">
+    <div class="card-header">
+      <h3>Ma scolarité</h3>
+      <button class="refresh-btn" type="button" (click)="loadBalance()" [disabled]="balanceLoading">Actualiser</button>
+    </div>
+    @if (balanceLoading) {
+      <p class="tuition-status" role="status">Chargement…</p>
+    }
+    @if (balanceError) {
+      <p class="tuition-error" role="alert">{{ balanceError }}</p>
+    }
+    @if (balance) {
+      @if (balance.nonClasse > 0) {
+        <p class="tuition-note"><strong>Solde provisoire :</strong> {{ balance.nonClasse | number:'1.0-2' }} encaissés restent à classer par l’université et ne sont pas encore déduits.</p>
+      }
+      @if (balance.configured) {
+        <div class="tuition-list">
+          <div class="tuition-row"><span>Total annuel</span><strong>{{ balance.total | number:'1.0-2' }}</strong></div>
+          <div class="tuition-row"><span>Remises et bourses</span><strong>{{ balance.reduction | number:'1.0-2' }}</strong></div>
+          <div class="tuition-row"><span>Scolarité nette due</span><strong>{{ balance.totalNet | number:'1.0-2' }}</strong></div>
+          @if (balance.report) {
+            <div class="tuition-row"><span>Report des années précédentes</span><strong>{{ balance.report | number:'1.0-2' }}</strong></div>
+          }
+          <div class="tuition-row"><span>Scolarité encaissée nette</span><strong>{{ balance.encaisse | number:'1.0-2' }}</strong></div>
+          <div class="tuition-row highlight"><span>Reste à payer</span><strong>{{ balance.reliquat | number:'1.0-2' }}</strong></div>
+          <div class="tuition-row" [class.warn]="(balance.retard || 0) > 0"><span>Dont en retard</span><strong>{{ balance.retard | number:'1.0-2' }}</strong></div>
+          @if (balance.avance) {
+            <div class="tuition-row"><span>Avance</span><strong>{{ balance.avance | number:'1.0-2' }}</strong></div>
+          }
+        </div>
+        <details class="tuition-schedule">
+          <summary>Mes échéances</summary>
+          @for (e of balance.echeances; track e.dateLimite) {
+            <div class="schedule-item" [class.warn]="e.enRetard">
+              <div>
+                <strong>{{ e.libelle }}</strong>
+                <span>{{ e.dateLimite | date:'dd/MM/yyyy' }}</span>
+              </div>
+              <p>Réduction : {{ e.reduction | number:'1.0-2' }} — Restant : {{ e.restant | number:'1.0-2' }}</p>
+              @if (e.enRetard) {
+                <em>En retard</em>
+              }
+            </div>
+          }
+        </details>
+      } @else {
+        <p class="tuition-note">Le tarif de votre classe n’est pas encore configuré. Le reliquat n’est pas disponible.</p>
+      }
+      <p class="tuition-note muted">Autres frais encaissés nets : {{ balance.autresFrais | number:'1.0-2' }}. Ils ne réduisent pas le reliquat de scolarité.</p>
+    }
   </div>
 
   <!-- Personal Info Card -->
@@ -139,7 +204,7 @@
         </div>
         <ion-icon name="chevron-forward"></ion-icon>
       </button> -->
-      <button class="setting-item">
+      <button class="setting-item" type="button" (click)="showPassword = true">
         <div class="setting-left">
           <div class="setting-icon">
             <ion-icon name="lock-closed-outline"></ion-icon>
@@ -166,7 +231,7 @@
         </div>
         <ion-icon name="chevron-forward"></ion-icon>
       </button>
-      <button class="setting-item logout">
+      <button type="button" class="setting-item logout" (click)="logout()">
         <div class="setting-left">
           <div class="setting-icon">
             <ion-icon name="log-out-outline"></ion-icon>
@@ -177,4 +242,5 @@
       </button>
     </div>
   </div>
+  }
 </ion-content>

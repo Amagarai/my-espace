@@ -10,11 +10,11 @@ import {
   documentText,
   megaphoneOutline,
   informationCircleOutline,
-  checkmarkCircleOutline,
   schoolOutline,
   trophyOutline,
   arrowBack
 } from 'ionicons/icons';
+import { AlerteEtudiantDTO, StudentService } from '../services/student.service';
 
 interface Notification {
   id: string;
@@ -22,9 +22,8 @@ interface Notification {
   title: string;
   message: string;
   time: string;
-  date?: string;
   dateObj: Date;
-  isRead: boolean;
+  read: boolean;
 }
 
 @Component({
@@ -35,102 +34,23 @@ interface Notification {
   imports: [IonContent, IonIcon, CommonModule, FormsModule]
 })
 export class AlertePage implements OnInit {
-  selectedFilter: string = 'all';
+  selectedFilter = 'all';
+  notifications: Notification[] = [];
+  isLoading = false;
+  loadError = false;
+  unread = 0;
+  page = 0;
+  total = 0;
+  private readonly pageSize = 20;
+  private studentLocalId = '';
 
-  notifications: Notification[] = [
-    {
-      id: '1',
-      type: 'note',
-      title: 'Nouvelle note disponible',
-      message: 'Votre note de contrôle Biologie (16/20) est maintenant disponible.',
-      time: 'Il y a 2 heures',
-      dateObj: new Date(Date.now() - 2 * 60 * 60 * 1000),
-      isRead: false
-    },
-    {
-      id: '2',
-      type: 'examen',
-      title: 'Examen de Mathématiques',
-      message: 'L\'examen de Mathématiques est prévu le 25 Mars 2024 à 9h00 en salle B101.',
-      time: 'Il y a 5 heures',
-      date: '25 Mars 2024',
-      dateObj: new Date(Date.now() - 5 * 60 * 60 * 1000),
-      isRead: false
-    },
-    {
-      id: '3',
-      type: 'info',
-      title: 'Reprise des cours',
-      message: 'Les cours reprendront le 8 avril. Bonnes vacances de printemps à tous !',
-      time: 'Il y a 1 jour',
-      dateObj: new Date(Date.now() - 24 * 60 * 60 * 1000),
-      isRead: true
-    },
-    {
-      id: '4',
-      type: 'evenement',
-      title: 'Conférence sur la recherche',
-      message: 'Conférence sur les avancées en biologie moléculaire le 20 Mars à 14h00.',
-      time: 'Il y a 2 jours',
-      dateObj: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-      isRead: false
-    },
-    {
-      id: '5',
-      type: 'note',
-      title: 'Nouvelle note disponible',
-      message: 'Votre note de devoir Maths (14/20) est maintenant disponible.',
-      time: 'Il y a 3 jours',
-      dateObj: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-      isRead: true
-    },
-    {
-      id: '6',
-      type: 'examen',
-      title: 'Examen de Chimie',
-      message: 'L\'examen de Chimie est prévu le 28 Mars 2024 à 14h00 en salle A205.',
-      time: 'Il y a 4 jours',
-      date: '28 Mars 2024',
-      dateObj: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
-      isRead: true
-    },
-    {
-      id: '7',
-      type: 'info',
-      title: 'Nouveau document disponible',
-      message: 'Un nouveau document a été ajouté au cours de Géographie.',
-      time: 'Il y a 5 jours',
-      dateObj: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
-      isRead: true
-    },
-    {
-      id: '8',
-      type: 'evenement',
-      title: 'Journée portes ouvertes',
-      message: 'Journée portes ouvertes de l\'université le 15 Avril 2024 de 9h à 17h.',
-      time: 'Il y a 6 jours',
-      dateObj: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
-      isRead: true
-    },
-    {
-      id: '9',
-      type: 'autre',
-      title: 'Mise à jour du système',
-      message: 'Le système sera en maintenance le 22 Mars de 2h à 4h du matin.',
-      time: 'Il y a 1 semaine',
-      dateObj: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-      isRead: true
-    }
-  ];
-
-  constructor(private router: Router) {
+  constructor(private router: Router, private studentService: StudentService) {
     addIcons({
       'notifications-outline': notificationsOutline,
       'calendar': calendar,
       'document-text': documentText,
       'megaphone-outline': megaphoneOutline,
       'information-circle-outline': informationCircleOutline,
-      'checkmark-circle-outline': checkmarkCircleOutline,
       'school-outline': schoolOutline,
       'trophy-outline': trophyOutline,
       'arrow-back': arrowBack
@@ -138,44 +58,108 @@ export class AlertePage implements OnInit {
   }
 
   ngOnInit() {
-    // Trier par défaut du plus récent au plus ancien
-    this.sortNotificationsByDate();
+    try {
+      const session = JSON.parse(localStorage.getItem('studentDetail') || '{}');
+      this.studentLocalId = session.isLoggedIn ? session.localId || '' : '';
+    } catch {
+      this.studentLocalId = '';
+    }
+    this.loadNotifications();
+  }
+
+  ionViewWillEnter() {
+    if (this.studentLocalId) this.loadNotifications();
+  }
+
+  loadNotifications() {
+    if (!this.studentLocalId) return;
+    this.page = 0;
+    this.isLoading = true;
+    this.loadError = false;
+    this.studentService.getAlertesHistorique(this.studentLocalId, 0, this.pageSize).subscribe({
+      next: (data) => {
+        this.notifications = (data.items || []).map(item => this.fromApi(item));
+        this.total = data.total;
+        this.unread = data.unread;
+        this.isLoading = false;
+      },
+      error: () => {
+        this.notifications = [];
+        this.loadError = true;
+        this.isLoading = false;
+      }
+    });
+  }
+
+  loadMore() {
+    if (!this.studentLocalId || this.notifications.length >= this.total) return;
+    this.studentService.getAlertesHistorique(this.studentLocalId, this.page + 1, this.pageSize).subscribe({
+      next: (data) => {
+        this.page += 1;
+        this.notifications = this.notifications.concat((data.items || []).map(item => this.fromApi(item)));
+        this.total = data.total;
+        this.unread = data.unread;
+      }
+    });
+  }
+
+  markRead(notification: Notification) {
+    if (!this.studentLocalId || notification.read) return;
+    this.studentService.markAlerteRead(this.studentLocalId, notification.id).subscribe({
+      next: () => {
+        notification.read = true;
+        this.unread = Math.max(0, this.unread - 1);
+      }
+    });
+  }
+
+  markAllRead() {
+    if (!this.studentLocalId || this.unread === 0) return;
+    this.studentService.markAllAlertesRead(this.studentLocalId).subscribe({
+      next: () => {
+        this.notifications.forEach(item => item.read = true);
+        this.unread = 0;
+      }
+    });
+  }
+
+  private fromApi(item: AlerteEtudiantDTO): Notification {
+    const rawType = (item.typeAlerte || item.annonceType || '').toLowerCase();
+    const type: Notification['type'] = rawType.includes('examen') ? 'examen'
+      : rawType.includes('note') ? 'note'
+      : rawType.includes('event') ? 'evenement'
+      : rawType.includes('info') ? 'info' : 'autre';
+    const parsedDate = item.createdAt ? new Date(item.createdAt) : new Date(0);
+    const dateObj = Number.isNaN(parsedDate.getTime()) ? new Date(0) : parsedDate;
+    return {
+      id: item.localId,
+      type,
+      title: item.title || item.annonceTitre || 'Information',
+      message: item.description || item.annonceContenu || '',
+      time: item.createdAt ? dateObj.toLocaleString('fr-FR') : '',
+      dateObj,
+      read: !!item.read
+    };
   }
 
   get filteredNotifications(): Notification[] {
-    let filtered = [...this.notifications];
-
-    if (this.selectedFilter !== 'all') {
-      filtered = filtered.filter(notif => notif.type === this.selectedFilter);
-    }
-
-    // Trier par date (plus récent en premier)
-    return filtered.sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
+    const byType = this.selectedFilter === 'all' ? this.notifications
+      : this.selectedFilter === 'unread' ? this.notifications.filter(item => !item.read)
+      : this.notifications.filter(item => item.type === this.selectedFilter);
+    return byType;
   }
 
-  sortNotificationsByDate() {
-    this.notifications.sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
+  get hasMore(): boolean {
+    return this.notifications.length < this.total;
   }
 
   getNotificationIcon(type: string): string {
     switch (type) {
-      case 'examen':
-        return 'school-outline';
-      case 'note':
-        return 'trophy-outline';
-      case 'evenement':
-        return 'calendar';
-      case 'info':
-        return 'information-circle-outline';
-      default:
-        return 'notifications-outline';
-    }
-  }
-
-  markAsRead(notificationId: string) {
-    const notification = this.notifications.find(n => n.id === notificationId);
-    if (notification) {
-      notification.isRead = true;
+      case 'examen': return 'school-outline';
+      case 'note': return 'trophy-outline';
+      case 'evenement': return 'calendar';
+      case 'info': return 'information-circle-outline';
+      default: return 'notifications-outline';
     }
   }
 

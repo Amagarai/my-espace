@@ -40,6 +40,11 @@
           <div class="skeleton-content"></div>
         </div>
       }
+    } @else if (coursesError) {
+      <div class="no-courses-message">
+        <p>Impossible de charger les cours.</p>
+        <button (click)="loadCourses()">Réessayer</button>
+      </div>
     } @else if (getCoursesForSelectedDay().length > 0) {
       @for (course of getCoursesForSelectedDay(); track course.localId || course.id) {
         <div class="schedule-card">

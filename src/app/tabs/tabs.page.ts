@@ -6,15 +6,18 @@ import {
   IonTabBar,
   IonTabButton,
   IonIcon,
-  IonLabel,
-  IonRouterOutlet
+  IonLabel
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   home,
   calendar,
   statsChart,
-  person, document } from 'ionicons/icons';
+  person,
+  document,
+  warningOutline
+} from 'ionicons/icons';
+import { AuthService, subscriptionBanner } from '../services/auth.service';
 
 @Component({
   selector: 'app-tabs',
@@ -32,12 +35,31 @@ import {
   ]
 })
 export class TabsPage implements OnInit {
+  lectureSeule = false;
+  abonnementTitre = '';
+  abonnementMessage = '';
 
-  constructor() {
-    addIcons({home,calendar,statsChart,document,person});
+  constructor(private authService: AuthService) {
+    addIcons({home, calendar, statsChart, document, person, warningOutline});
   }
 
   ngOnInit() {
+    try {
+      const detail = JSON.parse(localStorage.getItem('studentDetail') || '{}');
+      this.applySubscription(detail);
+    } catch {
+      this.lectureSeule = false;
+    }
+    this.authService.getSubscriptionStatus().subscribe({
+      next: status => this.applySubscription(status),
+      error: () => { /* conserver le statut déjà en session */ }
+    });
   }
 
+  private applySubscription(detail: { abonnementStatut?: string | null; abonnementFin?: string | null; abonnementMessage?: string | null }) {
+    const banner = subscriptionBanner(detail.abonnementStatut, detail.abonnementFin, detail.abonnementMessage);
+    this.lectureSeule = banner.lectureSeule;
+    this.abonnementTitre = banner.titre;
+    this.abonnementMessage = banner.message;
+  }
 }

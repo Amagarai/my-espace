@@ -11,7 +11,7 @@ export class AppComponent implements OnInit {
   constructor(private fcmService: FcmService) {}
 
   async ngOnInit() {
-    // Initialiser et enregistrer le token FCM au démarrage de l'application
+    await this.fcmService.watchLifecycle();
     await this.fcmService.initializeAndRegister();
   }
 }

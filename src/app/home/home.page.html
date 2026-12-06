@@ -13,6 +13,9 @@
     <div class="header-right">
       <div class="notification-icon" (click)="goToNotifications()">
         <ion-icon name="notifications-outline"></ion-icon>
+        @if (unreadAlertes > 0) {
+          <span class="notification-badge">{{ unreadAlertes > 9 ? '9+' : unreadAlertes }}</span>
+        }
       </div>
       <div class="profile-picture">
         <span class="profile-initials">{{ studentInitials }}</span>
@@ -99,8 +102,8 @@
           <span class="card-label">Notes</span>
         </div>
         <div class="card-content">
-          <div class="card-number">{{ moyenneGenerale.toFixed(1) }}</div>
-          <div class="card-subtitle">moyenne</div>
+          <div class="card-number">{{ moyenneGenerale === null ? '—' : moyenneGenerale.toFixed(2) }}</div>
+          <div class="card-subtitle">moyenne indicative des matières</div>
         </div>
       </div>
     }

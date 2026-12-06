@@ -10,9 +10,12 @@ import {
   eyeOutline,
   eyeOffOutline,
   logInOutline,
-  alertCircleOutline
+  alertCircleOutline,
+  arrowBackOutline,
+  keyOutline
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
+import { FcmService } from '../services/fcm.service';
 
 @Component({
   selector: 'app-login',
@@ -35,16 +38,49 @@ export class LoginPage implements OnInit {
   };
   errorMessage: string = '';
   isLoading: boolean = false;
+  mustChange = false;
+  passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+  recovery: '' | 'request' | 'confirm' = '';
+  recoveryEmail = '';
+  recoveryCode = '';
+  recoveryPassword = '';
+  recoveryConfirm = '';
+  infoMessage = '';
 
   constructor(
     private router: Router,
-    private authService: AuthService
+    private authService: AuthService,
+    private fcmService: FcmService
   ) {
-    addIcons({alertCircleOutline,mailOutline,lockClosedOutline,logInOutline,eyeOutline,eyeOffOutline,logo:'../../assets/logo.svg'});
+    addIcons({
+      alertCircleOutline,
+      mailOutline,
+      lockClosedOutline,
+      logInOutline,
+      eyeOutline,
+      eyeOffOutline,
+      arrowBackOutline,
+      keyOutline,
+      logo: '../../assets/logo.svg'
+    });
   }
 
   ngOnInit() {
     // La logique de vérification est maintenant gérée par le loginGuard
+  }
+
+  get formTitle(): string {
+    if (this.mustChange) return 'Nouveau mot de passe';
+    if (this.recovery === 'request') return 'Mot de passe oublié';
+    if (this.recovery === 'confirm') return 'Nouveau mot de passe';
+    return 'Bienvenue';
+  }
+
+  get formSubtitle(): string {
+    if (this.mustChange) return 'Définissez un mot de passe personnel avant d’entrer.';
+    if (this.recovery === 'request') return 'Indiquez votre identifiant. Un code sera envoyé si un compte existe.';
+    if (this.recovery === 'confirm') return 'Saisissez le code reçu, puis choisissez un nouveau mot de passe.';
+    return 'Connectez-vous pour consulter vos cours, notes et documents.';
   }
 
   togglePasswordVisibility() {
@@ -79,10 +115,13 @@ export class LoginPage implements OnInit {
             return;
           }
 
-          // Stocker le token dans localStorage (géré par AuthService)
-          // Le token est déjà stocké par AuthService.login() via tap()
-          
-          // Créer un objet avec toutes les informations utilisateur
+          if (response.mustChangePassword) {
+            this.mustChange = true;
+            this.passwordForm.currentPassword = this.credentials.password;
+            this.isLoading = false;
+            return;
+          }
+
           const studentDetail = {
             isLoggedIn: true,
             email: response.email,
@@ -92,11 +131,18 @@ export class LoginPage implements OnInit {
             type: response.type,
             roles: response.roles,
             token: response.token,
-            username: response.username
+            refreshToken: response.refreshToken,
+            username: response.username,
+            abonnementStatut: response.abonnementStatut,
+            abonnementFin: response.abonnementFin,
+            abonnementMessage: response.abonnementMessage
           };
 
           // Sauvegarder l'objet dans localStorage avec la clé studentDetail
           localStorage.setItem('studentDetail', JSON.stringify(studentDetail));
+
+          // L'inscription FCM requiert désormais le jeton de l'étudiant connecté.
+          void this.fcmService.initializeAndRegister();
 
           // Rediriger vers tabs (page d'accueil)
           this.router.navigate(['/tabs/home']);
@@ -139,8 +185,95 @@ export class LoginPage implements OnInit {
     }
   }
 
+  onChangeRequiredPassword() {
+    this.errorMessage = '';
+    if (this.passwordForm.newPassword.length < 8 || this.passwordForm.newPassword !== this.passwordForm.confirmPassword) {
+      this.errorMessage = 'Le nouveau mot de passe doit avoir au moins 8 caractères et correspondre à la confirmation.';
+      return;
+    }
+    this.isLoading = true;
+    this.authService.changePassword({
+      currentPassword: this.passwordForm.currentPassword,
+      newPassword: this.passwordForm.newPassword
+    }).subscribe({
+      next: () => {
+        this.mustChange = false;
+        this.credentials.password = '';
+        this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+        this.errorMessage = 'Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.';
+        this.isLoading = false;
+      },
+      error: (error) => {
+        this.errorMessage = error.error?.message || 'Impossible de changer le mot de passe.';
+        this.isLoading = false;
+      }
+    });
+  }
+
   onForgotPassword() {
-    // TODO: Implémenter la fonctionnalité de réinitialisation de mot de passe
-    alert('Fonctionnalité de réinitialisation de mot de passe à venir.');
+    this.errorMessage = '';
+    this.infoMessage = '';
+    this.recovery = 'request';
+    this.recoveryEmail = this.credentials.email;
+  }
+
+  backToLogin() {
+    this.recovery = '';
+    this.recoveryCode = '';
+    this.recoveryPassword = '';
+    this.recoveryConfirm = '';
+    this.errorMessage = '';
+    this.infoMessage = '';
+  }
+
+  onRequestReset() {
+    this.errorMessage = '';
+    this.infoMessage = '';
+    if (!this.recoveryEmail.trim()) {
+      this.errorMessage = 'Indiquez votre email ou identifiant.';
+      return;
+    }
+    this.isLoading = true;
+    this.authService.forgotPassword(this.recoveryEmail.trim()).subscribe({
+      next: (response) => {
+        this.infoMessage = response.message;
+        this.recovery = 'confirm';
+        this.isLoading = false;
+      },
+      error: () => {
+        this.infoMessage = 'Si un compte existe, un code a été envoyé à l’adresse associée.';
+        this.recovery = 'confirm';
+        this.isLoading = false;
+      }
+    });
+  }
+
+  onConfirmReset() {
+    this.errorMessage = '';
+    this.infoMessage = '';
+    if (this.recoveryPassword.length < 8 || this.recoveryPassword !== this.recoveryConfirm) {
+      this.errorMessage = 'Le nouveau mot de passe doit avoir au moins 8 caractères et correspondre à la confirmation.';
+      return;
+    }
+    this.isLoading = true;
+    this.authService.resetPassword({
+      email: this.recoveryEmail.trim(),
+      code: this.recoveryCode.trim(),
+      newPassword: this.recoveryPassword
+    }).subscribe({
+      next: () => {
+        this.recovery = '';
+        this.credentials.password = '';
+        this.recoveryCode = '';
+        this.recoveryPassword = '';
+        this.recoveryConfirm = '';
+        this.infoMessage = 'Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.';
+        this.isLoading = false;
+      },
+      error: (error) => {
+        this.errorMessage = error.error?.message || 'Impossible de réinitialiser le mot de passe.';
+        this.isLoading = false;
+      }
+    });
   }
 }
