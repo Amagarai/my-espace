@@ -1,13 +1,13 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import {
   IonTabs,
   IonTabBar,
   IonTabButton,
   IonIcon,
-  IonLabel
-} from '@ionic/angular/standalone';
+  IonLabel,
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   home,
@@ -15,7 +15,7 @@ import {
   statsChart,
   person,
   document,
-  warningOutline
+  warningOutline,
 } from 'ionicons/icons';
 import { AuthService, subscriptionBanner } from '../services/auth.service';
 
@@ -24,15 +24,8 @@ import { AuthService, subscriptionBanner } from '../services/auth.service';
   templateUrl: './tabs.page.html',
   styleUrls: ['./tabs.page.scss'],
   standalone: true,
-  imports: [
-    IonTabs,
-    IonTabBar,
-    IonTabButton,
-    IonIcon,
-    IonLabel,
-    CommonModule,
-    FormsModule
-  ]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel, FormsModule],
 })
 export class TabsPage implements OnInit {
   lectureSeule = false;
@@ -40,7 +33,7 @@ export class TabsPage implements OnInit {
   abonnementMessage = '';
 
   constructor(private authService: AuthService) {
-    addIcons({home, calendar, statsChart, document, person, warningOutline});
+    addIcons({ home, calendar, statsChart, document, person, warningOutline });
   }
 
   ngOnInit() {
@@ -51,13 +44,23 @@ export class TabsPage implements OnInit {
       this.lectureSeule = false;
     }
     this.authService.getSubscriptionStatus().subscribe({
-      next: status => this.applySubscription(status),
-      error: () => { /* conserver le statut déjà en session */ }
+      next: (status) => this.applySubscription(status),
+      error: () => {
+        /* conserver le statut déjà en session */
+      },
     });
   }
 
-  private applySubscription(detail: { abonnementStatut?: string | null; abonnementFin?: string | null; abonnementMessage?: string | null }) {
-    const banner = subscriptionBanner(detail.abonnementStatut, detail.abonnementFin, detail.abonnementMessage);
+  private applySubscription(detail: {
+    abonnementStatut?: string | null;
+    abonnementFin?: string | null;
+    abonnementMessage?: string | null;
+  }) {
+    const banner = subscriptionBanner(
+      detail.abonnementStatut,
+      detail.abonnementFin,
+      detail.abonnementMessage
+    );
     this.lectureSeule = banner.lectureSeule;
     this.abonnementTitre = banner.titre;
     this.abonnementMessage = banner.message;

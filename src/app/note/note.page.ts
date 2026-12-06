@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
-import { IonContent, IonIcon } from '@ionic/angular/standalone';
+import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   star,
@@ -10,9 +10,14 @@ import {
   calculator,
   globe,
   book,
-  school
+  school,
 } from 'ionicons/icons';
-import { StudentService, NotesGroupesParMatiereDTO, NoteEtudiantDTO, ReleverEtudiantDTO } from '../services/student.service';
+import {
+  StudentService,
+  NotesGroupesParMatiereDTO,
+  NoteEtudiantDTO,
+  ReleverEtudiantDTO,
+} from '../services/student.service';
 
 interface Note {
   id: string;
@@ -42,10 +47,9 @@ interface ReleverGroupe {
   templateUrl: './note.page.html',
   styleUrls: ['./note.page.scss'],
   standalone: true,
-  imports: [IonContent, IonIcon, CommonModule, FormsModule]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [IonContent, IonIcon, FormsModule],
 })
-
-
 export class NotePage implements OnInit {
   selectedFilter: string = 'notes';
   subjects: Subject[] = [];
@@ -58,7 +62,7 @@ export class NotePage implements OnInit {
   totalNotes: number = 0;
 
   constructor(private studentService: StudentService) {
-    addIcons({star,documentText,flask,calculator,globe,book,school});
+    addIcons({ star, documentText, flask, calculator, globe, book, school });
   }
 
   ngOnInit() {
@@ -72,7 +76,10 @@ export class NotePage implements OnInit {
           this.loadNotes();
         }
       } catch (error) {
-        console.error('Erreur lors de la lecture des données de session:', error);
+        console.error(
+          'Erreur lors de la lecture des données de session:',
+          error
+        );
       }
     }
   }
@@ -97,7 +104,7 @@ export class NotePage implements OnInit {
       error: (error) => {
         console.error('Erreur lors du chargement des relevés:', error);
         this.isLoadingRelevers = false;
-      }
+      },
     });
   }
 
@@ -113,7 +120,7 @@ export class NotePage implements OnInit {
           groupesMap.set(relever.ueLocalId, {
             ueLocalId: relever.ueLocalId,
             ueName: relever.ueName,
-            items: []
+            items: [],
           });
         }
         groupesMap.get(relever.ueLocalId)!.items.push(relever);
@@ -138,7 +145,7 @@ export class NotePage implements OnInit {
     // Ajouter les relevés simples comme des groupes individuels
     for (const relever of releversSimples) {
       result.push({
-        items: [relever]
+        items: [relever],
       });
     }
 
@@ -149,29 +156,31 @@ export class NotePage implements OnInit {
     if (!this.studentLocalId) return;
 
     this.isLoadingNotes = true;
-    this.studentService.getNotesGroupesParMatiere(this.studentLocalId).subscribe({
-      next: (data) => {
-        this.subjects = this.convertToSubjects(data);
-        this.calculateStatistics();
-        this.isLoadingNotes = false;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des notes:', error);
-        this.isLoadingNotes = false;
-      }
-    });
+    this.studentService
+      .getNotesGroupesParMatiere(this.studentLocalId)
+      .subscribe({
+        next: (data) => {
+          this.subjects = this.convertToSubjects(data);
+          this.calculateStatistics();
+          this.isLoadingNotes = false;
+        },
+        error: (error) => {
+          console.error('Erreur lors du chargement des notes:', error);
+          this.isLoadingNotes = false;
+        },
+      });
   }
 
   convertToSubjects(data: NotesGroupesParMatiereDTO[]): Subject[] {
-    return data.map(matiere => {
-      const notes: Note[] = matiere.notes.map(note => ({
+    return data.map((matiere) => {
+      const notes: Note[] = matiere.notes.map((note) => ({
         id: note.localId,
         localId: note.localId,
         title: this.getNoteTitle(note.type || 'Note'),
         date: this.formatDate(note.date),
         score: note.note ? Number(note.note) : 0,
         type: note.type,
-        valider: note.valider
+        valider: note.valider,
       }));
 
       return {
@@ -179,19 +188,19 @@ export class NotePage implements OnInit {
         icon: this.getSubjectIcon(matiere.matiereName),
         color: this.getSubjectColor(matiere.matiereName),
         average: matiere.moyenne ? Number(matiere.moyenne) : 0,
-        notes: notes
+        notes: notes,
       };
     });
   }
 
   getNoteTitle(type: string): string {
     const titles: { [key: string]: string } = {
-      'Devoir': 'Devoir',
-      'Contrôle': 'Contrôle',
-      'Examen': 'Examen',
-      'TP': 'Travaux Pratiques',
-      'Interrogation': 'Interrogation',
-      'Exposé': 'Exposé'
+      Devoir: 'Devoir',
+      Contrôle: 'Contrôle',
+      Examen: 'Examen',
+      TP: 'Travaux Pratiques',
+      Interrogation: 'Interrogation',
+      Exposé: 'Exposé',
     };
     return titles[type] || type || 'Note';
   }
@@ -202,7 +211,12 @@ export class NotePage implements OnInit {
     if (name.includes('math')) return 'calculator';
     if (name.includes('chimie') || name.includes('bio')) return 'flask';
     if (name.includes('geo')) return 'globe';
-    if (name.includes('français') || name.includes('francais') || name.includes('littérature')) return 'book';
+    if (
+      name.includes('français') ||
+      name.includes('francais') ||
+      name.includes('littérature')
+    )
+      return 'book';
     return 'school';
   }
 
@@ -219,7 +233,20 @@ export class NotePage implements OnInit {
     if (!dateString) return 'Date inconnue';
     const date = new Date(dateString);
     const day = date.getDate();
-    const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    const months = [
+      'Janvier',
+      'Février',
+      'Mars',
+      'Avril',
+      'Mai',
+      'Juin',
+      'Juillet',
+      'Août',
+      'Septembre',
+      'Octobre',
+      'Novembre',
+      'Décembre',
+    ];
     const month = months[date.getMonth()];
     const year = date.getFullYear();
     return `${day} ${month} ${year}`;
@@ -233,13 +260,18 @@ export class NotePage implements OnInit {
       return;
     }
 
-    const totalMoyennes = this.subjects.reduce((sum, subject) => sum + subject.average, 0);
+    const totalMoyennes = this.subjects.reduce(
+      (sum, subject) => sum + subject.average,
+      0
+    );
     this.moyenneGenerale = totalMoyennes / this.subjects.length;
 
     // Calculer le total de notes
-    this.totalNotes = this.subjects.reduce((sum, subject) => sum + subject.notes.length, 0);
+    this.totalNotes = this.subjects.reduce(
+      (sum, subject) => sum + subject.notes.length,
+      0
+    );
   }
-
 
   getGradeLetter(score: number): string {
     if (score >= 18) return 'A+';

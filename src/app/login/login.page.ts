@@ -1,8 +1,8 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { IonContent, IonIcon, IonButton } from '@ionic/angular/standalone';
+import { IonContent, IonIcon, IonButton } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   mailOutline,
@@ -12,7 +12,7 @@ import {
   logInOutline,
   alertCircleOutline,
   arrowBackOutline,
-  keyOutline
+  keyOutline,
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { FcmService } from '../services/fcm.service';
@@ -22,19 +22,14 @@ import { FcmService } from '../services/fcm.service';
   templateUrl: './login.page.html',
   styleUrls: ['./login.page.scss'],
   standalone: true,
-  imports: [
-    IonContent,
-    IonIcon,
-    IonButton,
-    CommonModule,
-    FormsModule
-  ]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [IonContent, IonIcon, IonButton, FormsModule],
 })
 export class LoginPage implements OnInit {
   showPassword: boolean = false;
   credentials = {
     email: '',
-    password: ''
+    password: '',
   };
   errorMessage: string = '';
   isLoading: boolean = false;
@@ -61,7 +56,7 @@ export class LoginPage implements OnInit {
       eyeOffOutline,
       arrowBackOutline,
       keyOutline,
-      logo: '../../assets/logo.svg'
+      logo: '../../assets/logo.svg',
     });
   }
 
@@ -77,9 +72,12 @@ export class LoginPage implements OnInit {
   }
 
   get formSubtitle(): string {
-    if (this.mustChange) return 'Définissez un mot de passe personnel avant d’entrer.';
-    if (this.recovery === 'request') return 'Indiquez votre identifiant. Un code sera envoyé si un compte existe.';
-    if (this.recovery === 'confirm') return 'Saisissez le code reçu, puis choisissez un nouveau mot de passe.';
+    if (this.mustChange)
+      return 'Définissez un mot de passe personnel avant d’entrer.';
+    if (this.recovery === 'request')
+      return 'Indiquez votre identifiant. Un code sera envoyé si un compte existe.';
+    if (this.recovery === 'confirm')
+      return 'Saisissez le code reçu, puis choisissez un nouveau mot de passe.';
     return 'Connectez-vous pour consulter vos cours, notes et documents.';
   }
 
@@ -104,13 +102,15 @@ export class LoginPage implements OnInit {
         next: (response) => {
           // Vérifier si l'utilisateur a le rôle étudiant
           const roles = response.roles || [];
-          const hasStudentRole = roles.some((role: string) =>
-            role === 'STUDENT' || role === 'ÉTUDIANT' || role === 'ETUDIANT'
+          const hasStudentRole = roles.some(
+            (role: string) =>
+              role === 'STUDENT' || role === 'ÉTUDIANT' || role === 'ETUDIANT'
           );
 
           // Vérifier si l'utilisateur a le droit de se connecter (seulement étudiants)
           if (!hasStudentRole) {
-            this.errorMessage = 'Vous n\'avez pas les droits nécessaires pour accéder à cette application. Seuls les étudiants peuvent se connecter.';
+            this.errorMessage =
+              "Vous n'avez pas les droits nécessaires pour accéder à cette application. Seuls les étudiants peuvent se connecter.";
             this.isLoading = false;
             return;
           }
@@ -135,7 +135,7 @@ export class LoginPage implements OnInit {
             username: response.username,
             abonnementStatut: response.abonnementStatut,
             abonnementFin: response.abonnementFin,
-            abonnementMessage: response.abonnementMessage
+            abonnementMessage: response.abonnementMessage,
           };
 
           // Sauvegarder l'objet dans localStorage avec la clé studentDetail
@@ -153,10 +153,10 @@ export class LoginPage implements OnInit {
           console.error('❌ Erreur de connexion complète:', error);
           console.error('Status:', error.status);
           console.error('Error body:', error.error);
-          
+
           // Extraire le message d'erreur du backend
           let errorMsg = 'Email ou mot de passe incorrect.';
-          
+
           if (error.error) {
             if (typeof error.error === 'string') {
               try {
@@ -173,10 +173,10 @@ export class LoginPage implements OnInit {
           } else if (error.message) {
             errorMsg = error.message;
           }
-          
+
           this.errorMessage = errorMsg;
           this.isLoading = false;
-        }
+        },
       });
     } catch (error) {
       console.error('Erreur lors de la connexion:', error);
@@ -187,27 +187,39 @@ export class LoginPage implements OnInit {
 
   onChangeRequiredPassword() {
     this.errorMessage = '';
-    if (this.passwordForm.newPassword.length < 8 || this.passwordForm.newPassword !== this.passwordForm.confirmPassword) {
-      this.errorMessage = 'Le nouveau mot de passe doit avoir au moins 8 caractères et correspondre à la confirmation.';
+    if (
+      this.passwordForm.newPassword.length < 8 ||
+      this.passwordForm.newPassword !== this.passwordForm.confirmPassword
+    ) {
+      this.errorMessage =
+        'Le nouveau mot de passe doit avoir au moins 8 caractères et correspondre à la confirmation.';
       return;
     }
     this.isLoading = true;
-    this.authService.changePassword({
-      currentPassword: this.passwordForm.currentPassword,
-      newPassword: this.passwordForm.newPassword
-    }).subscribe({
-      next: () => {
-        this.mustChange = false;
-        this.credentials.password = '';
-        this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
-        this.errorMessage = 'Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.';
-        this.isLoading = false;
-      },
-      error: (error) => {
-        this.errorMessage = error.error?.message || 'Impossible de changer le mot de passe.';
-        this.isLoading = false;
-      }
-    });
+    this.authService
+      .changePassword({
+        currentPassword: this.passwordForm.currentPassword,
+        newPassword: this.passwordForm.newPassword,
+      })
+      .subscribe({
+        next: () => {
+          this.mustChange = false;
+          this.credentials.password = '';
+          this.passwordForm = {
+            currentPassword: '',
+            newPassword: '',
+            confirmPassword: '',
+          };
+          this.errorMessage =
+            'Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.';
+          this.isLoading = false;
+        },
+        error: (error) => {
+          this.errorMessage =
+            error.error?.message || 'Impossible de changer le mot de passe.';
+          this.isLoading = false;
+        },
+      });
   }
 
   onForgotPassword() {
@@ -241,39 +253,49 @@ export class LoginPage implements OnInit {
         this.isLoading = false;
       },
       error: () => {
-        this.infoMessage = 'Si un compte existe, un code a été envoyé à l’adresse associée.';
+        this.infoMessage =
+          'Si un compte existe, un code a été envoyé à l’adresse associée.';
         this.recovery = 'confirm';
         this.isLoading = false;
-      }
+      },
     });
   }
 
   onConfirmReset() {
     this.errorMessage = '';
     this.infoMessage = '';
-    if (this.recoveryPassword.length < 8 || this.recoveryPassword !== this.recoveryConfirm) {
-      this.errorMessage = 'Le nouveau mot de passe doit avoir au moins 8 caractères et correspondre à la confirmation.';
+    if (
+      this.recoveryPassword.length < 8 ||
+      this.recoveryPassword !== this.recoveryConfirm
+    ) {
+      this.errorMessage =
+        'Le nouveau mot de passe doit avoir au moins 8 caractères et correspondre à la confirmation.';
       return;
     }
     this.isLoading = true;
-    this.authService.resetPassword({
-      email: this.recoveryEmail.trim(),
-      code: this.recoveryCode.trim(),
-      newPassword: this.recoveryPassword
-    }).subscribe({
-      next: () => {
-        this.recovery = '';
-        this.credentials.password = '';
-        this.recoveryCode = '';
-        this.recoveryPassword = '';
-        this.recoveryConfirm = '';
-        this.infoMessage = 'Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.';
-        this.isLoading = false;
-      },
-      error: (error) => {
-        this.errorMessage = error.error?.message || 'Impossible de réinitialiser le mot de passe.';
-        this.isLoading = false;
-      }
-    });
+    this.authService
+      .resetPassword({
+        email: this.recoveryEmail.trim(),
+        code: this.recoveryCode.trim(),
+        newPassword: this.recoveryPassword,
+      })
+      .subscribe({
+        next: () => {
+          this.recovery = '';
+          this.credentials.password = '';
+          this.recoveryCode = '';
+          this.recoveryPassword = '';
+          this.recoveryConfirm = '';
+          this.infoMessage =
+            'Mot de passe enregistré. Connectez-vous avec le nouveau mot de passe.';
+          this.isLoading = false;
+        },
+        error: (error) => {
+          this.errorMessage =
+            error.error?.message ||
+            'Impossible de réinitialiser le mot de passe.';
+          this.isLoading = false;
+        },
+      });
   }
 }

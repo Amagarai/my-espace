@@ -1,7 +1,12 @@
-import { Component, EventEmitter, Output } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  Component,
+  EventEmitter,
+  Output,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
-import { IonIcon } from '@ionic/angular/standalone';
+import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline, checkmarkOutline } from 'ionicons/icons';
 import { AuthService } from '../../services/auth.service';
@@ -10,8 +15,9 @@ import { FcmService } from '../../services/fcm.service';
 @Component({
   selector: 'app-mot-de-passe',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon],
+  imports: [FormsModule, IonIcon],
   templateUrl: './mot-de-passe.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './mot-de-passe.component.scss',
 })
 export class MotDePasseComponent {
@@ -37,7 +43,8 @@ export class MotDePasseComponent {
   async save() {
     if (this.busy) return;
     if (!this.valid()) {
-      this.error = 'Veuillez remplir tous les champs. Le nouveau mot de passe doit contenir au moins 8 caractères.';
+      this.error =
+        'Veuillez remplir tous les champs. Le nouveau mot de passe doit contenir au moins 8 caractères.';
       return;
     }
     if (this.form.newPassword !== this.form.confirmPassword) {
@@ -47,17 +54,21 @@ export class MotDePasseComponent {
     this.busy = true;
     this.error = '';
     await this.fcm.unregister();
-    this.auth.changePassword({
-      currentPassword: this.form.currentPassword,
-      newPassword: this.form.newPassword,
-    }).subscribe({
-      next: () => {
-        this.busy = false;
-      },
-      error: err => {
-        this.busy = false;
-        this.error = err.error?.message || 'Impossible de changer le mot de passe. Veuillez réessayer.';
-      },
-    });
+    this.auth
+      .changePassword({
+        currentPassword: this.form.currentPassword,
+        newPassword: this.form.newPassword,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+        },
+        error: (err) => {
+          this.busy = false;
+          this.error =
+            err.error?.message ||
+            'Impossible de changer le mot de passe. Veuillez réessayer.';
+        },
+      });
   }
 }

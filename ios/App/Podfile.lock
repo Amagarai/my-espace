@@ -1,27 +1,25 @@
 PODS:
-  - Capacitor (7.4.4):
-    - CapacitorCordova
-  - CapacitorApp (7.1.0):
+  - Capacitor (9.1.0)
+  - CapacitorApp (9.0.2):
     - Capacitor
-  - CapacitorCommunityFcm (7.1.3):
+  - CapacitorCommunityFcm (8.2.2):
     - Capacitor
     - FirebaseMessaging
-  - CapacitorCommunityFileOpener (7.0.1):
+  - CapacitorCommunityFileOpener (8.0.1):
     - Capacitor
-  - CapacitorCordova (7.4.4)
-  - CapacitorFilesystem (7.1.4):
+  - CapacitorFilesystem (9.0.0):
     - Capacitor
-    - IONFilesystemLib (~> 1.0.1)
-  - CapacitorFileViewer (1.0.5):
+    - IONFilesystemLib (= 2.0.1)
+  - CapacitorFileViewer (3.0.0):
     - Capacitor
-    - IONFileViewerLib (~> 1.0.3)
-  - CapacitorHaptics (7.0.2):
+    - IONFileViewerLib (~> 2.0.0)
+  - CapacitorHaptics (9.0.0):
     - Capacitor
-  - CapacitorKeyboard (7.0.3):
+  - CapacitorKeyboard (9.0.0):
     - Capacitor
-  - CapacitorPushNotifications (7.0.3):
+  - CapacitorPushNotifications (9.0.2):
     - Capacitor
-  - CapacitorStatusBar (7.0.3):
+  - CapacitorStatusBar (9.0.2):
     - Capacitor
   - Firebase/Core (10.25.0):
     - Firebase/CoreOnly
@@ -121,21 +119,20 @@ PODS:
   - GoogleUtilities/UserDefaults (7.13.3):
     - GoogleUtilities/Logger
     - GoogleUtilities/Privacy
-  - IONFilesystemLib (1.0.1)
-  - IONFileViewerLib (1.0.3)
+  - IONFilesystemLib (2.0.1)
+  - IONFileViewerLib (2.0.0)
   - nanopb (2.30910.0):
     - nanopb/decode (= 2.30910.0)
     - nanopb/encode (= 2.30910.0)
   - nanopb/decode (2.30910.0)
   - nanopb/encode (2.30910.0)
-  - PromisesObjC (2.4.0)
+  - PromisesObjC (2.4.1)
 
 DEPENDENCIES:
   - "Capacitor (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorApp (from `../../node_modules/@capacitor/app`)"
   - "CapacitorCommunityFcm (from `../../node_modules/@capacitor-community/fcm`)"
   - "CapacitorCommunityFileOpener (from `../../node_modules/@capacitor-community/file-opener`)"
-  - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorFilesystem (from `../../node_modules/@capacitor/filesystem`)"
   - "CapacitorFileViewer (from `../../node_modules/@capacitor/file-viewer`)"
   - "CapacitorHaptics (from `../../node_modules/@capacitor/haptics`)"
@@ -170,8 +167,6 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor-community/fcm"
   CapacitorCommunityFileOpener:
     :path: "../../node_modules/@capacitor-community/file-opener"
-  CapacitorCordova:
-    :path: "../../node_modules/@capacitor/ios"
   CapacitorFilesystem:
     :path: "../../node_modules/@capacitor/filesystem"
   CapacitorFileViewer:
@@ -186,17 +181,16 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/status-bar"
 
 SPEC CHECKSUMS:
-  Capacitor: 358dd1c3fdd71d969547b17e159fd8a7736cb45f
-  CapacitorApp: 26587c2ce485d88ddb39adb21cac64f8e481afe3
-  CapacitorCommunityFcm: 7c1b4ee8f425f77f7380832eb1ba0aa12ba4dd75
-  CapacitorCommunityFileOpener: 97362898506cf0a4194639f6fc05276af607191c
-  CapacitorCordova: bf648a636f3c153f652d312ae145fb508b6ffced
-  CapacitorFilesystem: f9bd850c41e048180e5dc0cbb90f2033ede9d2cc
-  CapacitorFileViewer: 365f8382725e232f1c3225246fe67b3c90c8ae17
-  CapacitorHaptics: b3fb2869e72c4466e18ce9ccbeb60a3d8723b3d4
-  CapacitorKeyboard: 62f36104f26d53d8b3a2a43f2a69fe714f1777d5
-  CapacitorPushNotifications: bdd621fbd562be34a41f4a7b1750efa000447d5a
-  CapacitorStatusBar: 0659ddc7b1713764a05831463d215b177a15d054
+  Capacitor: 8452a7a15cf2fedc0c3788745e1136e9b87bce42
+  CapacitorApp: 7a7b06d9bb54e629b82bc00257dc4ff129c6763e
+  CapacitorCommunityFcm: b2edbbff15db964eb8200502ca1b969078f07433
+  CapacitorCommunityFileOpener: e8e4573db3f83a4d359a82b6d374865c364262bf
+  CapacitorFilesystem: a8855b604ae1228e6a2239a7e362e9327d58e51f
+  CapacitorFileViewer: 8d119734af65ea1b95af180a46629b854678752c
+  CapacitorHaptics: 180b7d3726681c916015a89d56ea460f03d4d6d5
+  CapacitorKeyboard: e83f70475eba1ad40d04ea1bc91789a844058d76
+  CapacitorPushNotifications: 6e5be9a00ba7bf3b2492513e94f01103d76e4177
+  CapacitorStatusBar: d5438de431bd3b98883d4a465f28c44b801c83f4
   Firebase: 0312a2352584f782ea56f66d91606891d4607f06
   FirebaseAnalytics: ec00fe8b93b41dc6fe4a28784b8e51da0647a248
   FirebaseCore: 7ec4d0484817f12c3373955bc87762d96842d483
@@ -206,11 +200,11 @@ SPEC CHECKSUMS:
   GoogleAppMeasurement: 9abf64b682732fed36da827aa2a68f0221fd2356
   GoogleDataTransport: 6c09b596d841063d76d4288cc2d2f42cc36e1e2a
   GoogleUtilities: ea963c370a38a8069cc5f7ba4ca849a60b6d7d15
-  IONFilesystemLib: 89258b8e3e85465da93127d25d7ce37f977e8a6f
-  IONFileViewerLib: 574758ebcaa4b1543669b1c9708f1970e1172b29
+  IONFilesystemLib: 306469e4c563f61de82d7bca2bbfed9e64d1b2d2
+  IONFileViewerLib: 665aa5918754112a5c1bba18860aa78c830c961e
   nanopb: 438bc412db1928dac798aa6fd75726007be04262
-  PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
+  PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
 
-PODFILE CHECKSUM: e1695c5c6d64f8f6b8bf08199081e4ad884e0c3d
+PODFILE CHECKSUM: 3a9c2f7cb342d37d828e8ef3bdd803e47916406e
 
 COCOAPODS: 1.17.0

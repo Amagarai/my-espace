@@ -1,14 +1,14 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
-import { IonContent, IonIcon } from '@ionic/angular/standalone';
+import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   chevronBack,
   chevronForward,
   calendarOutline,
   bookOutline,
-  personOutline
+  personOutline,
 } from 'ionicons/icons';
 import { StudentService } from '../services/student.service';
 
@@ -43,7 +43,8 @@ interface DayShort {
   templateUrl: './planing.page.html',
   styleUrls: ['./planing.page.scss'],
   standalone: true,
-  imports: [IonContent, IonIcon, CommonModule, FormsModule]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [IonContent, IonIcon, FormsModule],
 })
 export class PlaningPage implements OnInit {
   today: Date = new Date();
@@ -58,7 +59,13 @@ export class PlaningPage implements OnInit {
   studentLocalId: string = '';
 
   constructor(private studentService: StudentService) {
-    addIcons({chevronBack,chevronForward,calendarOutline,bookOutline,personOutline});
+    addIcons({
+      chevronBack,
+      chevronForward,
+      calendarOutline,
+      bookOutline,
+      personOutline,
+    });
   }
 
   ngOnInit() {
@@ -72,7 +79,10 @@ export class PlaningPage implements OnInit {
           this.loadCourses();
         }
       } catch (error) {
-        console.error('Erreur lors de la lecture des données de session:', error);
+        console.error(
+          'Erreur lors de la lecture des données de session:',
+          error
+        );
       }
     }
 
@@ -91,7 +101,15 @@ export class PlaningPage implements OnInit {
     const monday = new Date(today);
     monday.setDate(today.getDate() + mondayOffset);
 
-    const daysFull = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+    const daysFull = [
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+      'Dimanche',
+    ];
     const daysShort = ['Lun', 'Mardi', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
     this.weekDaysShort = [];
@@ -101,7 +119,7 @@ export class PlaningPage implements OnInit {
       this.weekDaysShort.push({
         name: daysFull[i],
         shortName: daysShort[i],
-        date: date
+        date: date,
       });
     }
   }
@@ -114,7 +132,15 @@ export class PlaningPage implements OnInit {
   }
 
   getTodayName(): string {
-    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const days = [
+      'Dimanche',
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+    ];
     return days[this.today.getDay()];
   }
 
@@ -123,7 +149,9 @@ export class PlaningPage implements OnInit {
   }
 
   previousDay() {
-    const currentIndex = this.weekDaysShort.findIndex(day => day.name === this.selectedDay);
+    const currentIndex = this.weekDaysShort.findIndex(
+      (day) => day.name === this.selectedDay
+    );
     if (currentIndex > 0) {
       const previousDay = this.weekDaysShort[currentIndex - 1];
       this.selectedDay = previousDay.name;
@@ -132,13 +160,16 @@ export class PlaningPage implements OnInit {
       // Aller à la semaine précédente
       this.shiftWeekDays(-7);
       this.selectedDay = this.weekDaysShort[this.weekDaysShort.length - 1].name;
-      this.selectedDate = this.weekDaysShort[this.weekDaysShort.length - 1].date;
+      this.selectedDate =
+        this.weekDaysShort[this.weekDaysShort.length - 1].date;
     }
     this.updateCoursesForSelectedDay();
   }
 
   nextDay() {
-    const currentIndex = this.weekDaysShort.findIndex(day => day.name === this.selectedDay);
+    const currentIndex = this.weekDaysShort.findIndex(
+      (day) => day.name === this.selectedDay
+    );
     if (currentIndex < this.weekDaysShort.length - 1) {
       const nextDay = this.weekDaysShort[currentIndex + 1];
       this.selectedDay = nextDay.name;
@@ -153,12 +184,12 @@ export class PlaningPage implements OnInit {
   }
 
   shiftWeekDays(days: number) {
-    this.weekDaysShort = this.weekDaysShort.map(day => {
+    this.weekDaysShort = this.weekDaysShort.map((day) => {
       const newDate = new Date(day.date);
       newDate.setDate(newDate.getDate() + days);
       return {
         ...day,
-        date: newDate
+        date: newDate,
       };
     });
   }
@@ -169,7 +200,7 @@ export class PlaningPage implements OnInit {
   }
 
   selectDay(dayName: string) {
-    const day = this.weekDaysShort.find(d => d.name === dayName);
+    const day = this.weekDaysShort.find((d) => d.name === dayName);
     if (day) {
       this.selectedDay = dayName;
       this.selectedDate = day.date;
@@ -194,7 +225,7 @@ export class PlaningPage implements OnInit {
           salleName: programme.salleName,
           profNom: programme.profNom,
           profPrenom: programme.profPrenom,
-          day: this.convertJourToDayName(programme.jour)
+          day: this.convertJourToDayName(programme.jour),
         }));
 
         this.updateCoursesForSelectedDay();
@@ -206,7 +237,7 @@ export class PlaningPage implements OnInit {
         this.coursesError = true;
         this.allCourses = [];
         this.updateCoursesForSelectedDay();
-      }
+      },
     });
   }
 
@@ -216,7 +247,7 @@ export class PlaningPage implements OnInit {
 
   getCoursesForSelectedDay(): Course[] {
     return this.allCourses
-      .filter(course => {
+      .filter((course) => {
         const courseDay = course.day || course.jour;
         return courseDay === this.selectedDay;
       })
@@ -229,13 +260,13 @@ export class PlaningPage implements OnInit {
 
   convertJourToDayName(jour: string): string {
     const mapping: { [key: string]: string } = {
-      'Lundi': 'Lundi',
-      'Mardi': 'Mardi',
-      'Mercredi': 'Mercredi',
-      'Jeudi': 'Jeudi',
-      'Vendredi': 'Vendredi',
-      'Samedi': 'Samedi',
-      'Dimanche': 'Dimanche'
+      Lundi: 'Lundi',
+      Mardi: 'Mardi',
+      Mercredi: 'Mercredi',
+      Jeudi: 'Jeudi',
+      Vendredi: 'Vendredi',
+      Samedi: 'Samedi',
+      Dimanche: 'Dimanche',
     };
     return mapping[jour] || jour;
   }
@@ -249,5 +280,4 @@ export class PlaningPage implements OnInit {
     }
     return 'Professeur';
   }
-
 }

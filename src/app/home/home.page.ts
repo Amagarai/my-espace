@@ -1,7 +1,20 @@
-import { Component, ViewChild, AfterViewInit, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  Component,
+  ViewChild,
+  AfterViewInit,
+  OnDestroy,
+  OnInit,
+  ChangeDetectorRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+
 import { Router } from '@angular/router';
-import { IonContent, IonIcon, ScrollDetail, ScrollBaseDetail } from '@ionic/angular/standalone';
+import {
+  IonContent,
+  IonIcon,
+  ScrollDetail,
+  ScrollBaseDetail,
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   leaf,
@@ -14,7 +27,7 @@ import {
   megaphoneOutline,
   book,
   documentText,
-  informationCircle
+  informationCircle,
 } from 'ionicons/icons';
 import { StudentService } from '../services/student.service';
 
@@ -23,7 +36,8 @@ import { StudentService } from '../services/student.service';
   templateUrl: 'home.page.html',
   styleUrls: ['home.page.scss'],
   standalone: true,
-  imports: [IonContent, IonIcon, CommonModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [IonContent, IonIcon],
 })
 export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild(IonContent) content!: IonContent;
@@ -66,7 +80,20 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private studentService: StudentService
   ) {
-    addIcons({leaf,notificationsOutline,calendar,star,flask,calculator,globe,megaphoneOutline, 'logo': '../../assets/logo.svg', book, documentText, informationCircle});
+    addIcons({
+      leaf,
+      notificationsOutline,
+      calendar,
+      star,
+      flask,
+      calculator,
+      globe,
+      megaphoneOutline,
+      logo: '../../assets/logo.svg',
+      book,
+      documentText,
+      informationCircle,
+    });
   }
 
   ngOnInit() {
@@ -79,13 +106,20 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
           this.studentLocalId = studentDetail.localId;
           this.studentPrenom = studentDetail.prenom || '';
           this.studentNom = studentDetail.nom || '';
-          this.studentName = this.studentPrenom || this.studentNom || 'Étudiant';
-          this.studentInitials = this.getInitials(this.studentPrenom, this.studentNom);
+          this.studentName =
+            this.studentPrenom || this.studentNom || 'Étudiant';
+          this.studentInitials = this.getInitials(
+            this.studentPrenom,
+            this.studentNom
+          );
           this.loadAlertes();
           this.loadRecentNotes();
         }
       } catch (error) {
-        console.error('Erreur lors de la lecture des données de session:', error);
+        console.error(
+          'Erreur lors de la lecture des données de session:',
+          error
+        );
       }
     }
 
@@ -115,7 +149,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       error: (error) => {
         console.error('Erreur lors du chargement des alertes:', error);
         this.isLoadingAlertes = false;
-      }
+      },
     });
   }
 
@@ -131,7 +165,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
       error: (error) => {
         console.error('Erreur lors du chargement des notes:', error);
         this.isLoadingNotes = false;
-      }
+      },
     });
   }
 
@@ -142,7 +176,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     // Démarrer un nouvel intervalle
     this.autoSlideInterval = setInterval(() => {
       if (this.alertes.length > 1) {
-        this.currentAlerteIndex = (this.currentAlerteIndex + 1) % this.alertes.length;
+        this.currentAlerteIndex =
+          (this.currentAlerteIndex + 1) % this.alertes.length;
       }
     }, this.AUTO_SLIDE_DURATION);
   }
@@ -173,8 +208,29 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
 
   updateTodayDate() {
     const today = new Date();
-    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-    const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    const days = [
+      'Dimanche',
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+    ];
+    const months = [
+      'Janvier',
+      'Février',
+      'Mars',
+      'Avril',
+      'Mai',
+      'Juin',
+      'Juillet',
+      'Août',
+      'Septembre',
+      'Octobre',
+      'Novembre',
+      'Décembre',
+    ];
     const dayName = days[today.getDay()];
     const day = today.getDate();
     const month = months[today.getMonth()];
@@ -194,10 +250,13 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
         this.isLoadingDashboard = false;
       },
       error: (error) => {
-        console.error('Erreur lors du chargement des données du dashboard:', error);
+        console.error(
+          'Erreur lors du chargement des données du dashboard:',
+          error
+        );
         this.moyenneGenerale = null;
         this.isLoadingDashboard = false;
-      }
+      },
     });
   }
 
@@ -208,7 +267,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
         try {
           this.scrollElement = await this.content.getScrollElement();
           if (this.scrollElement) {
-            this.scrollElement.addEventListener('scroll', this.handleScroll.bind(this), { passive: true });
+            this.scrollElement.addEventListener(
+              'scroll',
+              this.handleScroll.bind(this),
+              { passive: true }
+            );
             // Initialiser lastScrollTop
             this.lastScrollTop = this.scrollElement.scrollTop || 0;
           }
@@ -224,7 +287,10 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     this.stopAutoSlide();
 
     if (this.scrollElement) {
-      this.scrollElement.removeEventListener('scroll', this.handleScroll.bind(this));
+      this.scrollElement.removeEventListener(
+        'scroll',
+        this.handleScroll.bind(this)
+      );
     }
   }
 
@@ -243,7 +309,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (scrollingDown && scrollTop > 50) {
       this.isScrolledDown = true;
       // Réduire l'opacité progressivement (max 0.3 à 200px)
-      this.scrollOpacity = Math.max(0.3, 1 - (scrollTop / 200));
+      this.scrollOpacity = Math.max(0.3, 1 - scrollTop / 200);
     }
     // Si on scroll vers le haut (scrollTop diminue) ou on est en haut
     else if (!scrollingDown || scrollTop <= 70) {
@@ -252,7 +318,10 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     }
 
     // Forcer la détection de changement
-    if (wasScrolledDown !== this.isScrolledDown || wasScrollingDown !== this.isScrollingDown) {
+    if (
+      wasScrolledDown !== this.isScrolledDown ||
+      wasScrollingDown !== this.isScrollingDown
+    ) {
       this.cdr.detectChanges();
     }
 
@@ -288,7 +357,7 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
         console.log('Bulle activée - scrollTop:', scrollTop);
       }
       // Réduire l'opacité progressivement (max 0.3 à 200px)
-      this.scrollOpacity = Math.max(0.3, 1 - (scrollTop / 200));
+      this.scrollOpacity = Math.max(0.3, 1 - scrollTop / 200);
     }
     // Si on scroll vers le haut (scrollTop diminue) ou on est en haut
     else if (!scrollingDown || scrollTop <= 50) {
@@ -300,7 +369,11 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     }
 
     // Forcer la détection de changement si nécessaire
-    if (wasScrolledDown !== this.isScrolledDown || wasScrollingDown !== this.isScrollingDown || Math.abs(previousOpacity - this.scrollOpacity) > 0.01) {
+    if (
+      wasScrolledDown !== this.isScrolledDown ||
+      wasScrollingDown !== this.isScrollingDown ||
+      Math.abs(previousOpacity - this.scrollOpacity) > 0.01
+    ) {
       this.cdr.detectChanges();
     }
 
@@ -360,7 +433,8 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
   getAlerteTypeClass(type: string): string {
     if (!type) return 'info';
     const typeLower = type.toLowerCase();
-    if (typeLower.includes('examen') || typeLower.includes('exam')) return 'examen';
+    if (typeLower.includes('examen') || typeLower.includes('exam'))
+      return 'examen';
     if (typeLower.includes('session')) return 'session';
     return 'info';
   }
@@ -433,7 +507,20 @@ export class HomePage implements OnInit, AfterViewInit, OnDestroy {
     if (!dateString) return '';
     const date = new Date(dateString);
     const day = date.getDate();
-    const months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    const months = [
+      'Janvier',
+      'Février',
+      'Mars',
+      'Avril',
+      'Mai',
+      'Juin',
+      'Juillet',
+      'Août',
+      'Septembre',
+      'Octobre',
+      'Novembre',
+      'Décembre',
+    ];
     const month = months[date.getMonth()];
     const year = date.getFullYear();
     return `${day} ${month} ${year}`;
